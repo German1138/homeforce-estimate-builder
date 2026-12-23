@@ -9,7 +9,7 @@ import { Extras } from './Extras'
 import { Button, cx, Delta, EASE, Money, NumberField, OptionPicker, Stepper } from './ui'
 import type { Store } from './store'
 
-type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string } | null
+type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean } | null
 
 export function Phone({ store }: { store: Store }) {
   const { estimate: e, option, flagged } = store
@@ -92,8 +92,9 @@ export function Phone({ store }: { store: Store }) {
 
       <AnimatePresence>
         {sheet && (sheet.kind !== 'line' || editing) && (
-          <Sheet key={sheet.kind} title={{ add: 'Add item', total: `${option.name} total`, check: 'Not sent yet', line: editing?.name ?? '' }[sheet.kind]} onClose={() => setSheet(null)}>
-            {sheet.kind === 'add' && <AddSheetBody store={store} onDone={(id) => { setSheet(isCustom(id) ? { kind: 'line', id } : null); if (!store.target.includes(option.id)) store.setCurrent(store.target[0]) }} />}
+          <Sheet key={sheet.kind} title={{ add: 'Add item', total: `${option.name} total`, check: 'Not sent yet', line: editing?.name ?? '' }[sheet.kind]} onClose={() => setSheet(null)}
+            footer={sheet.kind === 'line' && sheet.added && <Button primary className="h-13 w-full text-base" onClick={() => setSheet({ kind: 'add' })}><Plus size={20} aria-hidden />Add another</Button>}>
+            {sheet.kind === 'add' && <AddSheetBody store={store} onDone={(id) => { setSheet({ kind: 'line', id, added: !isCustom(id) }); if (!store.target.includes(option.id)) store.setCurrent(store.target[0]) }} />}
             {sheet.kind === 'total' && <Breakdown big store={store} costs={costs} />}
             {sheet.kind === 'check' && <BeforeSend store={store} onReview={() => setSheet(null)} onSent={() => setSheet(null)} />}
             {editing && <EditLine line={editing} store={store} costs={costs} setCosts={setCosts} onRemove={() => { setSheet(null); store.removeLine(editing) }} />}
@@ -171,7 +172,7 @@ function EditLine({ line: l, store, costs, setCosts, onRemove }: { line: Line; s
   )
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Sheet({ title, onClose, footer, children }: { title: string; onClose: () => void; footer?: ReactNode; children: ReactNode }) {
   const reduce = useReducedMotion()
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -198,6 +199,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
           <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted"><X size={22} aria-hidden /></button>
         </div>
         <div className="overflow-y-auto px-4 pb-6">{children}</div>
+        {footer && <div className="border-t border-line px-4 py-3">{footer}</div>}
       </motion.div>
     </div>
   )

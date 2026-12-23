@@ -32,15 +32,13 @@ export function Desktop({ store }: { store: Store }) {
     return () => clearTimeout(t)
   }, [flagged.k])
 
-  // A custom line starts empty, so go straight to filling it in.
+  // Open what was just added. Focus stays in the search to keep adding, except for a custom line, which starts empty.
   useEffect(() => {
     const id = store.justAdded
-    if (!id || !isCustom(id)) return
+    if (!id) return
     setOpenId(id)
-    const t = setTimeout(() => {
-      document.getElementById('line-' + id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-      document.getElementById('price-' + id)?.focus({ preventScroll: true })
-    }, 380)
+    if (!isCustom(id)) return
+    const t = setTimeout(() => document.getElementById('price-' + id)?.focus({ preventScroll: true }), 380)
     return () => clearTimeout(t)
   }, [store.justAdded])
 
@@ -66,8 +64,10 @@ export function Desktop({ store }: { store: Store }) {
         </header>
 
         <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1 overflow-y-auto">
-            <div className="px-5 py-4"><AddBar store={store} /></div>
+          <main className="flex min-w-0 flex-1 flex-col">
+            {/* Outside the scroll, so the search stays in view while items are added. */}
+            <div className="relative z-30 px-5 py-4"><AddBar store={store} /></div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
 
             <div style={columns(e.options.length)} className={cx(GRID, 'sticky top-0 z-20 border-y border-line bg-surface px-5')}>
               <span />
@@ -106,6 +106,7 @@ export function Desktop({ store }: { store: Store }) {
             </Reorder.Group>
             {!e.lines.length && <p className="px-5 py-10 text-center text-muted">No items yet. Search the price book above to add the first one.</p>}
             <div className="px-5 pb-8 pt-6"><Extras store={store} /></div>
+            </div>
           </main>
 
           <aside aria-label="Option summary" className="w-[264px] shrink-0 space-y-6 overflow-y-auto border-l border-line px-5 py-4 min-[1240px]:w-[300px]">
@@ -127,6 +128,8 @@ function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: 
   const reduce = useReducedMotion()
   const el = useRef<HTMLLIElement>(null)
   const [flash, setFlash] = useState(fresh)
+  // Runs when the row and its details finish growing, whichever is last: only then is the full height known.
+  const reveal = () => { if (fresh && open) el.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }) }
   useEffect(() => {
     if (!fresh) return
     const a = setTimeout(() => el.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }), 60)
@@ -137,6 +140,7 @@ function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: 
     <Reorder.Item ref={el} id={'line-' + l.id} value={l} dragListener={false} dragControls={drag}
       initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} transition={{ duration: 0.32, ease: EASE }}
+      onAnimationComplete={reveal}
       className={cx('relative scroll-mb-6 overflow-hidden border-b border-line transition-colors duration-200', flagged ? 'bg-warn-bg' : 'bg-surface')}>
       {flash && <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-flash" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.4, delay: 0.35, ease: 'easeOut' }} />}
       <div style={columns(options.length)} className={cx(GRID, 'relative')}>
@@ -170,7 +174,7 @@ function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: 
       </div>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }} className="relative overflow-hidden">
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }} onAnimationComplete={reveal} className="relative overflow-hidden">
             <LineDetails line={l} store={store} flagged={flagged} />
           </motion.div>
         )}
