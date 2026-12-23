@@ -79,7 +79,7 @@ export function useEstimate() {
       const at = estimate.lines.findIndex((x) => x.id === l.id)
       setJustAdded(null)
       set((e) => ({ ...e, lines: e.lines.filter((x) => x.id !== l.id) }))
-      say(`${l.name} removed`, (e) => ({ ...e, lines: [...e.lines.slice(0, at), l, ...e.lines.slice(at)] }))
+      say(`${l.name} removed${l.tiers.length > 1 ? ' from ' + (l.tiers.length === estimate.options.length ? 'all options' : optionsLabel(estimate, l.tiers)) : ''}`, (e) => ({ ...e, lines: [...e.lines.slice(0, at), l, ...e.lines.slice(at)] }))
     },
 
     updateOption: (id: string, p: { name?: string; blurb?: string }) =>

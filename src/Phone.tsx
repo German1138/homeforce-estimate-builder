@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
+import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Presentation, Send, Star, Trash2, X } from 'lucide-react'
 import { diffLabel, isCustom, issues, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
@@ -34,7 +34,7 @@ export function Phone({ store }: { store: Store }) {
     return () => clearTimeout(k)
   }, [flagged.k])
 
-  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => setSheet({ kind: 'line', id: l.id })} />
+  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => setSheet({ kind: 'line', id: l.id })} onRemove={() => store.removeLine(l)} />
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
       <header className="flex items-center gap-1 px-2 pt-2">
@@ -105,19 +105,38 @@ export function Phone({ store }: { store: Store }) {
   )
 }
 
-function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen }: { line: Line; label: string; costs: boolean; fresh: boolean; flagged: boolean; onOpen: () => void }) {
+function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen, onRemove }: { line: Line; label: string; costs: boolean; fresh: boolean; flagged: boolean; onOpen: () => void; onRemove: () => void }) {
   const reduce = useReducedMotion()
   const drag = useDragControls()
   const el = useRef<HTMLLIElement>(null)
+  const swipe = useDragControls()
+  const x = useMotionValue(0)
+  const behind = useTransform(x, (v) => (v < 0 ? 1 : 0))
+  const swiped = useRef(false)
+  const present = useIsPresent()
+  // Undo can bring the row back before it finished leaving.
+  useEffect(() => { if (present) x.jump(0) }, [present])
+  const settle = (to: number) => { if (reduce) x.set(to); else animate(x, to, { duration: 0.25, ease: EASE }) }
   useEffect(() => { if (fresh) setTimeout(() => el.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }), 80) }, [])
   return (
     <Reorder.Item ref={el} id={'m-' + l.id} value={l} dragListener={false} dragControls={drag} initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
       transition={{ duration: 0.32, ease: EASE, delay: fresh ? 0.15 : 0 }} className={cx('relative -mx-4 scroll-mb-4 overflow-hidden border-b border-line', flagged ? 'bg-warn-bg' : 'bg-surface')}>
+      <motion.span aria-hidden style={{ opacity: behind }} className="absolute inset-0 flex items-center justify-end gap-2 bg-error px-5 font-medium text-surface"><Trash2 size={18} />Remove</motion.span>
+      {/* Swipe left to remove. It starts on the row, never on the handle, and vertical moves are left to the scroll. */}
+      <motion.div drag="x" dragListener={false} dragControls={swipe} dragDirectionLock dragMomentum={false} dragConstraints={{ left: -600, right: 0 }} dragElastic={0} style={{ x }}
+        onDrag={(_, i) => { if (Math.abs(i.offset.x) > 6) swiped.current = true }}
+        onDragEnd={(_, i) => {
+          const width = el.current?.offsetWidth ?? 390
+          const go = x.get() < -width * 0.4 || (x.get() < -48 && i.velocity.x < -500)
+          settle(go ? -width : 0)
+          if (go) onRemove()
+        }}
+        className={cx('relative', flagged ? 'bg-warn-bg' : 'bg-surface')}>
       {fresh && <motion.span aria-hidden className="absolute inset-0 bg-flash" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.4, delay: 0.55, ease: 'easeOut' }} />}
       <div className="relative flex">
       {/* Only the handle drags, so swiping anywhere else still scrolls the list. */}
       {l.tiers.length > 0 ? <span aria-hidden onPointerDown={(ev) => drag.start(ev)} className="grid w-11 shrink-0 cursor-grab touch-none select-none place-items-center text-line-strong active:text-ink"><GripVertical size={20} /></span> : <span className="w-4" />}
-      <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
+      <button type="button" onPointerDown={(ev) => { swiped.current = false; swipe.start(ev) }} onClick={() => { if (!swiped.current) onOpen() }} className="flex min-h-16 touch-pan-y select-none min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
           <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
@@ -127,6 +146,7 @@ function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen }: { line: Lin
         <ChevronRight size={18} className="-mr-1 shrink-0 text-muted" aria-hidden />
       </button>
       </div>
+      </motion.div>
     </Reorder.Item>
   )
 }
