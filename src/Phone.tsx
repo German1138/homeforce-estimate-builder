@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Presentation, Send, Star, Trash2, X } from 'lucide-react'
+import { diffLabel, isCustom, issues, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, type Line } from './estimate'
+import { AddSheetBody } from './AddItem'
+import { NoLabor } from './Desktop'
+import { BeforeSend, Breakdown, Details, OptionEditor } from './Summary'
+import { Extras } from './Extras'
+import { Button, cx, Delta, EASE, Money, NumberField, OptionPicker, Stepper } from './ui'
+import type { Store } from './store'
+
+type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string } | null
+
+export function Phone({ store }: { store: Store }) {
+  const { estimate: e, option, flagged } = store
+  const [sheet, setSheet] = useState<SheetState>(null)
+  // Off by default: on site, the homeowner is often looking at the same screen.
+  const [costs, setCosts] = useState(false)
+  const lines = e.lines.filter((l) => l.tiers.includes(option.id))
+  const loose = e.lines.filter((l) => !l.tiers.length)
+  const t = totals(e, option.id)
+  const editing = sheet?.kind === 'line' ? e.lines.find((l) => l.id === sheet.id) : undefined
+  const unsolved = new Set(issues(e).flatMap((i) => i.lines))
+  const isFlagged = (id: string) => flagged.ids.includes(id) && unsolved.has(id)
+
+  useEffect(() => {
+    const first = e.lines.find((l) => l.id === flagged.ids[0])
+    if (!first) return
+    // Show an option where every flagged item is visible, when there is one.
+    const has = (o: string) => flagged.ids.filter((id) => e.lines.find((l) => l.id === id)?.tiers.includes(o)).length
+    const best = [...e.options].sort((x, y) => has(y.id) - has(x.id))[0]
+    if (has(best.id) > has(option.id)) store.setCurrent(best.id)
+    const k = setTimeout(() => document.getElementById('m-' + first.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320)
+    return () => clearTimeout(k)
+  }, [flagged.k])
+
+  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => setSheet({ kind: 'line', id: l.id })} />
+  return (
+    <div className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
+      <header className="flex items-center gap-1 px-2 pt-2">
+        <button type="button" aria-label="Back to estimates" onClick={() => store.outOfScope('The estimates list')} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted"><ArrowLeft size={21} aria-hidden /></button>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-semibold leading-tight">Amanda Jorgensen</h1>
+          <p className="truncate text-[13px] text-muted">Heating &amp; Cooling · #3782 · Draft</p>
+        </div>
+        <button type="button" aria-label="Present" onClick={() => store.outOfScope('Present mode')} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted"><Presentation size={20} aria-hidden /></button>
+        <Button className="mr-2 h-11" onClick={() => { if (!store.send()) setSheet({ kind: 'check' }) }}><Send size={17} aria-hidden />Send</Button>
+      </header>
+
+      <div role="group" aria-label="Option to edit" style={{ gridTemplateColumns: `repeat(${e.options.length}, minmax(0, 1fr))` }} className="mt-3 grid border-b border-line px-2">
+        {e.options.map((o) => {
+          const on = o.id === option.id
+          return (
+            <button key={o.id} type="button" aria-pressed={on} onClick={() => store.setCurrent(o.id)} className={cx('relative min-w-0 rounded-t-lg px-1 pb-2.5 pt-2 text-center', on && 'bg-focus-col')}>
+              <span className="flex items-center justify-center gap-1 text-sm font-medium"><span className="truncate">{o.name}</span>{e.recommended === o.id && <Star size={12} fill="currentColor" className="shrink-0 text-brand-text" aria-label="Recommended" />}</span>
+              <span className="block text-base font-semibold"><Money value={totals(e, o.id).total} /></span>
+              <span className="grid h-4 place-items-center overflow-hidden"><Delta value={totals(e, o.id).total} fallback={diffLabel(e, o.id)} /></span>
+              {on && <motion.span layoutId="phone-tier" transition={{ duration: 0.2, ease: EASE }} className="absolute inset-x-0 -bottom-px h-0.5 bg-brand-text" />}
+            </button>
+          )
+        })}
+      </div>
+
+      <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <h2 className="truncate font-semibold">{lines.length} {lines.length === 1 ? 'item' : 'items'}</h2>
+          <button type="button" aria-pressed={costs} onClick={() => setCosts(!costs)} className="-mr-2 flex h-11 shrink-0 items-center gap-1.5 px-2 text-sm text-muted">
+            {costs ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}{costs ? 'Hide costs and labor' : 'Show costs and labor'}
+          </button>
+        </div>
+        <Reorder.Group key={option.id} axis="y" values={lines} onReorder={(sorted) => store.reorderWithin(option.id, sorted)}><AnimatePresence initial={false}>{lines.map(row)}</AnimatePresence></Reorder.Group>
+        {!lines.length && <p className="py-10 text-center text-muted">Nothing in {option.name} yet. Tap Add item to start.</p>}
+        {loose.length > 0 && <><h2 className="pt-5 font-semibold text-error">Not in any option</h2><Reorder.Group axis="y" values={loose} onReorder={() => {}}>{loose.map(row)}</Reorder.Group></>}
+        <div className="mt-6 space-y-6">
+          <div>
+            <OptionEditor store={store} />
+            <button type="button" onClick={() => store.addOption()} className="mt-1 flex h-11 items-center gap-1.5 font-medium text-brand-text"><Plus size={18} aria-hidden />Add option</button>
+          </div>
+          <BeforeSend store={store} />
+          <Details store={store} />
+          <Extras store={store} />
+        </div>
+      </main>
+
+      <div className="flex items-center gap-3 border-t border-line bg-surface px-4 py-3">
+        <button type="button" onClick={() => setSheet({ kind: 'total' })} className="min-w-0 flex-1 text-left" aria-label={`${option.name} total, show breakdown`}>
+          <span className="flex items-center gap-1 text-[13px] text-muted"><span className="truncate">{option.name} total</span> <ChevronUp size={14} className="shrink-0" aria-hidden /></span>
+          <span className="flex items-baseline gap-2 text-xl font-semibold leading-7"><Money value={t.total} cents /></span>
+        </button>
+        <Button primary className="h-13 px-5 text-base" onClick={() => setSheet({ kind: 'add' })}><Plus size={20} aria-hidden />Add item</Button>
+      </div>
+
+      <AnimatePresence>
+        {sheet && (sheet.kind !== 'line' || editing) && (
+          <Sheet key={sheet.kind} title={{ add: 'Add item', total: `${option.name} total`, check: 'Not sent yet', line: editing?.name ?? '' }[sheet.kind]} onClose={() => setSheet(null)}>
+            {sheet.kind === 'add' && <AddSheetBody store={store} onDone={(id) => { setSheet(isCustom(id) ? { kind: 'line', id } : null); if (!store.target.includes(option.id)) store.setCurrent(store.target[0]) }} />}
+            {sheet.kind === 'total' && <Breakdown big store={store} costs={costs} />}
+            {sheet.kind === 'check' && <BeforeSend store={store} onReview={() => setSheet(null)} onSent={() => setSheet(null)} />}
+            {editing && <EditLine line={editing} store={store} costs={costs} setCosts={setCosts} onRemove={() => { setSheet(null); store.removeLine(editing) }} />}
+          </Sheet>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen }: { line: Line; label: string; costs: boolean; fresh: boolean; flagged: boolean; onOpen: () => void }) {
+  const reduce = useReducedMotion()
+  const drag = useDragControls()
+  const el = useRef<HTMLLIElement>(null)
+  useEffect(() => { if (fresh) setTimeout(() => el.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }), 80) }, [])
+  return (
+    <Reorder.Item ref={el} id={'m-' + l.id} value={l} dragListener={false} dragControls={drag} initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+      transition={{ duration: 0.32, ease: EASE, delay: fresh ? 0.15 : 0 }} className={cx('relative -mx-4 scroll-mb-4 overflow-hidden border-b border-line', flagged ? 'bg-warn-bg' : 'bg-surface')}>
+      {fresh && <motion.span aria-hidden className="absolute inset-0 bg-flash" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.4, delay: 0.55, ease: 'easeOut' }} />}
+      <div className="relative flex">
+      {/* Only the handle drags, so swiping anywhere else still scrolls the list. */}
+      {l.tiers.length > 0 ? <span aria-hidden onPointerDown={(ev) => drag.start(ev)} className="grid w-11 shrink-0 cursor-grab touch-none select-none place-items-center text-line-strong active:text-ink"><GripVertical size={20} /></span> : <span className="w-4" />}
+      <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
+          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
+          {costs && <span className="block text-[13px] tabular-nums text-muted">{money(l.cost)} cost · {lineMargin(l).toFixed(1)}% · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
+        </span>
+        <span className="font-medium tabular-nums">{money(l.price * l.qty)}</span>
+        <ChevronRight size={18} className="-mr-1 shrink-0 text-muted" aria-hidden />
+      </button>
+      </div>
+    </Reorder.Item>
+  )
+}
+
+function EditLine({ line: l, store, costs, setCosts, onRemove }: { line: Line; store: Store; costs: boolean; setCosts: (v: boolean) => void; onRemove: () => void }) {
+  const { options } = store.estimate
+  const here = store.option.id
+  const lines = store.estimate.lines.filter((x) => x.tiers.includes(here))
+  const i = lines.findIndex((x) => x.id === l.id)
+  const set = (p: Partial<Line>) => store.updateLine(l.id, p)
+  useEffect(() => { if (isCustom(l.id) && !l.price) document.getElementById('sheet-price')?.focus({ preventScroll: true }) }, [])
+  const move = 'grid size-12 place-items-center rounded-lg border border-line text-muted disabled:opacity-40'
+  return (
+    <div className="space-y-5 text-base">
+      {isCustom(l.id) && <label className="block text-sm text-muted">Name
+        <input value={l.name} maxLength={80} onChange={(ev) => store.updateLine(l.id, { name: ev.target.value })} onBlur={() => !l.name.trim() && store.updateLine(l.id, { name: 'Custom line' })} className="mt-1 h-12 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink" />
+      </label>}
+      <label className="block text-sm text-muted">Description
+        <textarea rows={2} maxLength={200} value={l.desc} placeholder="What the homeowner reads" onChange={(ev) => set({ desc: ev.target.value })} className="mt-1 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-muted" />
+      </label>
+      {options.length > 1 && <div>
+        <p className="mb-2 text-sm text-muted">Included in</p>
+        <OptionPicker big label="Options that include this item" options={options} value={l.tiers} onChange={(tiers) => set({ tiers })} invalid={!l.tiers.length} />
+        {!l.tiers.length && <p role="alert" className="mt-2 text-[15px] font-medium text-error">Choose at least one option, or remove the item.</p>}
+      </div>}
+      <div className="flex items-center justify-between"><span>Quantity</span><Stepper big label="Quantity" value={l.qty} onChange={(qty) => set({ qty })} /></div>
+      <div className="flex items-center justify-between gap-3"><span>Price<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField id="sheet-price" label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
+      {costs ? <>
+        <div className="flex items-center justify-between gap-3"><span>Cost<span className="block text-sm tabular-nums text-muted">What you pay · {lineMargin(l).toFixed(1)}% margin</span></span><NumberField label="Cost" prefix="$" max={LIMITS.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
+        <div>
+          <div className="flex items-center justify-between gap-3"><span>Labor, hours</span><NumberField label="Labor hours" max={LIMITS.labor} invalid={lacksLabor(l)} value={l.labor || null} onChange={(labor) => set({ labor })} className="h-12 w-36" /></div>
+          {!l.labor && <NoLabor line={l} store={store} />}
+        </div>
+      </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor{lacksLabor(l) && <span className="ml-auto text-sm text-warn">No labor</span>}</button>}
+      <div className="flex items-center justify-between"><span>Order in the list</span>
+        <span className="flex gap-2">
+          <button type="button" aria-label="Move up" disabled={i < 1} onClick={() => store.moveLine(l.id, -1, here)} className={move}><ArrowUp size={20} aria-hidden /></button>
+          <button type="button" aria-label="Move down" disabled={i < 0 || i === lines.length - 1} onClick={() => store.moveLine(l.id, 1, here)} className={move}><ArrowDown size={20} aria-hidden /></button>
+        </span>
+      </div>
+      <button type="button" onClick={onRemove} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg font-medium text-error hover:bg-error-bg"><Trash2 size={18} aria-hidden />Remove from estimate</button>
+    </div>
+  )
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const reduce = useReducedMotion()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    // The sheet's own field may already have focus.
+    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true })
+    return () => { if (!document.querySelector('[role=dialog]')) back?.focus?.({ preventScroll: true }) }
+  }, [])
+  return (
+    <div className="absolute inset-0 z-30 flex flex-col justify-end" onKeyDown={(e) => {
+      if (e.key === 'Escape') onClose()
+      if (e.key !== 'Tab') return
+      const f = [...box.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea')]
+      const first = f[0], last = f[f.length - 1]
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }}>
+      <motion.div aria-hidden onClick={onClose} className="absolute inset-0 bg-black/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
+      <motion.div ref={box} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+        initial={reduce ? { opacity: 0 } : { y: '100%' }} animate={reduce ? { opacity: 1 } : { y: 0 }} exit={reduce ? { opacity: 0 } : { y: '100%' }} transition={{ duration: 0.28, ease: EASE }}
+        className="relative flex max-h-[88%] flex-col rounded-t-2xl bg-raised outline-none">
+        <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
+          <h2 className="pt-2 text-lg font-semibold leading-snug">{title}</h2>
+          <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted"><X size={22} aria-hidden /></button>
+        </div>
+        <div className="overflow-y-auto px-4 pb-6">{children}</div>
+      </motion.div>
+    </div>
+  )
+}

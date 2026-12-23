@@ -1,0 +1,23 @@
+# Estimate builder redesign
+
+React, TypeScript, Tailwind CSS and Motion. Design exercise based on two screenshots.
+
+    npm install
+    npm run dev
+
+## The idea
+The contractor builds the options and the homeowner chooses, so this screen is optimized for building. Every item exists once and says which options include it.
+
+## Where to look
+- `src/estimate.ts`: data and pricing math
+- `src/Desktop.tsx`, `src/Phone.tsx`: the two layouts, on one shared state
+- `src/AddItem.tsx`: the add flow
+- `src/index.css`: light and dark tokens, named by role
+
+## Notes
+- The Better option uses the lines and prices from the screenshots. Good and Best use sample line items chosen to match the totals shown.
+- The big system had no cost row in the screenshot. Its cost here is derived from the option's profit.
+- Photos are crops of the screenshot. Their names, times and uploaders are sample data.
+- An estimate can have one to four options.
+- The Desktop/Phone switch is only for reviewing. The layout follows the screen width.
+- Present, sending, AI rewrite, plans and navigation are out of scope.

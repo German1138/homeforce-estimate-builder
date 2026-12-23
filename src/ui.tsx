@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
+import { Check, Minus, Plus } from 'lucide-react'
+import { LIMITS, money, type Option } from './estimate'
+
+export const EASE = [0.16, 1, 0.3, 1] as const
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+
+/** Counts from the old amount to the new one, so a change is seen where it lands. */
+export function Money({ value, cents }: { value: number; cents?: boolean }) {
+  const reduce = useReducedMotion()
+  const mv = useMotionValue(value)
+  const text = useTransform(mv, (v) => money(v, cents))
+  useEffect(() => {
+    if (reduce) { mv.set(value); return }
+    const c = animate(mv, value, { duration: 0.5, ease: EASE, delay: 0.12 })
+    return () => c.stop()
+  }, [value, reduce])
+  return <motion.span className="tabular-nums">{text}</motion.span>
+}
+
+/** Short-lived "+$289" beside a total that just changed. */
+export function Delta({ value, fallback }: { value: number; fallback?: string }) {
+  const prev = useRef(value)
+  const [d, setD] = useState<{ n: number; k: number } | null>(null)
+  useEffect(() => {
+    const n = value - prev.current
+    prev.current = value
+    if (Math.abs(n) < 0.5) return
+    setD({ n, k: Date.now() })
+    const t = setTimeout(() => setD(null), 1900)
+    return () => clearTimeout(t)
+  }, [value])
+  if (!d && fallback) return <span className="whitespace-nowrap text-xs text-muted">{fallback}</span>
+  return (
+    <AnimatePresence mode="popLayout">
+      {d && (
+        <motion.span key={d.k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.25, ease: EASE, delay: 0.12 }}
+          className={cx('whitespace-nowrap text-xs font-semibold tabular-nums', d.n > 0 ? 'text-good' : 'text-warn')}>
+          {d.n > 0 ? '+' : ''}{money(d.n)}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+}
+
+export function Tick({ on, delay = 0 }: { on: boolean; delay?: number }) {
+  return (
+    <span className={cx('grid size-6 place-items-center rounded-md border transition-colors duration-150',
+      on ? 'border-brand bg-brand text-brand-ink' : 'border-line-strong bg-surface text-transparent')}>
+      <motion.span initial={{ scale: on ? 0.3 : 1 }} animate={{ scale: 1 }} transition={{ duration: 0.3, ease: EASE, delay }}>
+        <Check size={16} strokeWidth={3} aria-hidden />
+      </motion.span>
+    </span>
+  )
+}
+
+/** Which options an item goes to. The core control of the redesign. */
+export function OptionPicker({ options, value, onChange, label, big, invalid }: { options: Option[]; value: string[]; onChange: (t: string[]) => void; label: string; big?: boolean; invalid?: boolean }) {
+  return (
+    <div role="group" aria-label={label} className={cx('flex gap-1.5', big && 'w-full flex-wrap')}>
+      {options.map((o) => {
+        const on = value.includes(o.id)
+        return (
+          <button key={o.id} type="button" aria-pressed={on}
+            onClick={() => onChange(on ? value.filter((x) => x !== o.id) : [...value, o.id])}
+            className={cx('flex min-w-0 items-center justify-center gap-1.5 rounded-lg border font-medium transition-colors duration-150',
+              big ? 'h-12 min-w-[30%] flex-1 px-2 text-base' : 'h-9 max-w-28 px-2.5 text-sm',
+              on ? 'border-brand bg-brand text-brand-ink' : invalid ? 'border-error bg-surface text-error' : 'border-line-strong bg-surface text-ink hover:bg-sunken')}>
+            {on && <Check size={15} strokeWidth={3} className="shrink-0" aria-hidden />}<span className="truncate">{o.name}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Money and hours. Stops at max and says so, and keeps at most two decimals. */
+export function NumberField({ id, value, onChange, label, prefix, max, className, invalid }: { id?: string; value: number | null; onChange: (n: number) => void; label: string; prefix?: string; max: number; className?: string; invalid?: boolean }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [over, setOver] = useState(false)
+  return (
+    <span className="relative block">
+      <label className={cx('flex items-center rounded-lg border bg-surface px-2 focus-within:outline-2',
+        over || invalid ? 'border-error focus-within:outline-error' : 'border-line hover:border-line-strong focus-within:border-brand-text focus-within:outline-brand-text', className)}>
+        {prefix && <span className="shrink-0 whitespace-nowrap text-muted" aria-hidden>{prefix}</span>}
+        <input id={id} aria-label={label} inputMode="decimal" className="w-full min-w-0 bg-transparent text-right tabular-nums outline-none placeholder:text-muted"
+          value={draft ?? value?.toLocaleString('en-US') ?? ''} placeholder="None"
+          onFocus={(e) => { setDraft(value === null ? '' : String(value)); const el = e.target; requestAnimationFrame(() => el.select()) }}
+          onChange={(e) => {
+            let s = e.target.value.replace(/[^0-9.]/g, '').replace(/^([^.]*\.[^.]{0,2}).*$/, '$1')
+            const tooBig = parseFloat(s) > max
+            if (tooBig) s = String(max)
+            setOver(tooBig)
+            setDraft(s)
+            onChange(parseFloat(s) || 0)
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onBlur={() => { setDraft(null); setOver(false) }} />
+      </label>
+      {over && <span role="alert" className="absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-md bg-error px-2 py-1 text-xs font-medium text-surface">Max {max.toLocaleString('en-US')}</span>}
+    </span>
+  )
+}
+
+export function Stepper({ value, onChange, label, big }: { value: number; onChange: (n: number) => void; label: string; big?: boolean }) {
+  const b = cx('grid place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink disabled:opacity-40', big ? 'size-12' : 'h-9 w-6')
+  return (
+    <div role="group" aria-label={label} className="flex items-center justify-center">
+      <button type="button" className={b} aria-label="Decrease quantity" disabled={value <= 1} onClick={() => onChange(value - 1)}><Minus size={big ? 20 : 14} aria-hidden /></button>
+      <span className={cx('text-center tabular-nums', big ? 'w-10 text-lg font-semibold' : 'w-6')}>{value}</span>
+      <button type="button" className={b} aria-label="Increase quantity" disabled={value >= LIMITS.qty} onClick={() => onChange(value + 1)}><Plus size={big ? 20 : 14} aria-hidden /></button>
+    </div>
+  )
+}
+
+export function Button({ children, primary, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" {...p} className={cx('inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 font-medium transition-colors duration-150 active:opacity-80',
+      primary ? 'bg-brand text-brand-ink hover:opacity-90' : 'border border-line bg-raised text-ink hover:border-line-strong', className)}>
+      {children}
+    </button>
+  )
+}

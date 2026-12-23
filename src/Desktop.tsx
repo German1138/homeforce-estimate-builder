@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
+import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
+import { diffLabel, isCustom, issues, lacksLabor, LIMITS, lineMargin, money, totals, type Line } from './estimate'
+import { AddBar } from './AddItem'
+import { BeforeSend, Breakdown, Details, OptionEditor } from './Summary'
+import { Extras } from './Extras'
+import { Button, cx, Delta, EASE, Money, NumberField, Stepper, Tick } from './ui'
+import type { Store } from './store'
+
+const GRID = 'grid items-stretch'
+const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(0,1fr) 76px 96px repeat(${n}, 104px)` })
+
+export function Desktop({ store }: { store: Store }) {
+  const { estimate: e, option, flagged } = store
+  const [costs, setCosts] = useState(true)
+  const [openId, setOpenId] = useState<string | null>(null)
+  // A line stays highlighted until its problem is solved.
+  const unsolved = new Set(issues(e).flatMap((i) => i.lines))
+  const isFlagged = (id: string) => flagged.ids.includes(id) && unsolved.has(id)
+
+  useEffect(() => {
+    const id = flagged.ids[0]
+    if (!id) return
+    setOpenId(id)
+    const t = setTimeout(() => {
+      document.getElementById('line-' + id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      const l = e.lines.find((x) => x.id === id)
+      const field = !l?.price ? 'price-' : lacksLabor(l) ? 'labor-' : null
+      if (field) document.getElementById(field + id)?.focus({ preventScroll: true })
+    }, 260)
+    return () => clearTimeout(t)
+  }, [flagged.k])
+
+  // A custom line starts empty, so go straight to filling it in.
+  useEffect(() => {
+    const id = store.justAdded
+    if (!id || !isCustom(id)) return
+    setOpenId(id)
+    const t = setTimeout(() => {
+      document.getElementById('line-' + id)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      document.getElementById('price-' + id)?.focus({ preventScroll: true })
+    }, 380)
+    return () => clearTimeout(t)
+  }, [store.justAdded])
+
+  return (
+    <div className="flex h-full bg-canvas">
+      {/* App navigation is context only: collapsed to icons to give the builder its width back. */}
+      <div aria-hidden className="flex w-14 shrink-0 flex-col items-center gap-1 py-3 text-muted">
+        {[Home, Inbox, Calendar, Users, FileText, Tag, Wrench, Receipt].map((I, n) => (
+          <span key={n} className={cx('grid size-10 place-items-center rounded-lg', I === FileText && 'bg-surface text-ink')}><I size={19} /></span>
+        ))}
+        <span className="mt-auto grid size-10 place-items-center"><Settings size={19} /></span>
+      </div>
+
+      <div className="my-2 mr-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
+        <header className="flex items-center gap-3 border-b border-line px-5 py-3">
+          <button type="button" aria-label="Back to estimates" onClick={() => store.outOfScope('The estimates list')} className="-ml-2 grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><ArrowLeft size={19} aria-hidden /></button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-semibold leading-snug">Heating &amp; Cooling System Replacement</h1>
+            <p className="truncate text-muted">Amanda Jorgensen · 522 W 2600 S, Taylorsville · Estimate #3782 · Draft</p>
+          </div>
+          <Button onClick={() => store.outOfScope('Present mode')}><Presentation size={17} aria-hidden />Present</Button>
+          <Button primary onClick={() => store.send()}><Send size={17} aria-hidden />Send</Button>
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            <div className="px-5 py-4"><AddBar store={store} /></div>
+
+            <div style={columns(e.options.length)} className={cx(GRID, 'sticky top-0 z-20 border-y border-line bg-surface px-5')}>
+              <span />
+              <div className="flex flex-wrap items-end gap-x-2 self-end pb-2.5">
+                <button type="button" aria-pressed={costs} onClick={() => setCosts(!costs)} className="-ml-1 flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] text-muted hover:bg-sunken hover:text-ink">
+                  {costs ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}{costs ? 'Hide costs and labor' : 'Show costs and labor'}
+                </button>
+                <button type="button" onClick={() => store.addOption()} className="flex h-9 items-center gap-1 rounded-lg px-2 text-[13px] text-muted hover:bg-sunken hover:text-ink"><Plus size={15} aria-hidden />Add option</button>
+              </div>
+              <span className="self-end pb-4 text-center text-[13px] text-muted">Qty</span>
+              <span className="self-end pb-4 pr-3 text-right text-[13px] text-muted">Price</span>
+              {e.options.map((o) => {
+                const s = totals(e, o.id), on = option.id === o.id
+                return (
+                  <button key={o.id} type="button" aria-pressed={on} onClick={() => store.setCurrent(o.id)}
+                    className={cx('relative flex min-w-0 flex-col items-center px-1 pb-2.5 pt-3 text-center transition-colors duration-150', on ? 'bg-focus-col' : 'hover:bg-sunken')}>
+                    <span className="flex max-w-full items-center gap-1 text-[13px] font-medium">
+                      <span className="truncate">{o.name}</span>{e.recommended === o.id && <Star size={12} fill="currentColor" aria-label="Recommended" className="shrink-0 text-brand-text" />}
+                    </span>
+                    <span className="text-[17px] font-semibold leading-6"><Money value={s.total} /></span>
+                    <span className="grid h-4 max-w-full place-items-center overflow-hidden"><Delta value={s.total} fallback={diffLabel(e, o.id)} /></span>
+                    {costs && <span className="text-xs tabular-nums text-muted">{s.margin.toFixed(1)}% · {s.hours} h</span>}
+                    {on && <motion.span layoutId="tier-bar" transition={{ duration: 0.2, ease: EASE }} className="absolute inset-x-0 -bottom-px h-0.5 bg-brand-text" />}
+                  </button>
+                )
+              })}
+            </div>
+
+            <Reorder.Group axis="y" values={e.lines} onReorder={(lines) => store.patch({ lines })} className="px-5">
+              <AnimatePresence initial={false}>
+                {e.lines.map((l) => (
+                  <Row key={l.id} line={l} store={store} costs={costs} fresh={store.justAdded === l.id} flagged={isFlagged(l.id)}
+                    open={openId === l.id} onToggle={() => setOpenId(openId === l.id ? null : l.id)} />
+                ))}
+              </AnimatePresence>
+            </Reorder.Group>
+            {!e.lines.length && <p className="px-5 py-10 text-center text-muted">No items yet. Search the price book above to add the first one.</p>}
+            <div className="px-5 pb-8 pt-6"><Extras store={store} /></div>
+          </main>
+
+          <aside aria-label="Option summary" className="w-[264px] shrink-0 space-y-6 overflow-y-auto border-l border-line px-5 py-4 min-[1240px]:w-[300px]">
+            {store.triedToSend && <BeforeSend store={store} />}
+            <OptionEditor store={store} />
+            <Breakdown store={store} costs={costs} />
+            {!store.triedToSend && <BeforeSend store={store} />}
+            <Details store={store} />
+          </aside>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: Line; store: Store; costs: boolean; fresh: boolean; flagged: boolean; open: boolean; onToggle: () => void }) {
+  const { options } = store.estimate
+  const drag = useDragControls()
+  const reduce = useReducedMotion()
+  const el = useRef<HTMLLIElement>(null)
+  const [flash, setFlash] = useState(fresh)
+  useEffect(() => {
+    if (!fresh) return
+    const a = setTimeout(() => el.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }), 60)
+    const b = setTimeout(() => setFlash(false), 1800)
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [])
+  return (
+    <Reorder.Item ref={el} id={'line-' + l.id} value={l} dragListener={false} dragControls={drag}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} transition={{ duration: 0.32, ease: EASE }}
+      className={cx('relative scroll-mb-6 overflow-hidden border-b border-line transition-colors duration-200', flagged ? 'bg-warn-bg' : 'bg-surface')}>
+      {flash && <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-flash" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.4, delay: 0.35, ease: 'easeOut' }} />}
+      <div style={columns(options.length)} className={cx(GRID, 'relative')}>
+        <button type="button" aria-label={`Move ${l.name}. Use the up and down arrow keys.`} onPointerDown={(ev) => drag.start(ev)}
+          onKeyDown={(ev) => { if (ev.key === 'ArrowUp') { ev.preventDefault(); store.moveLine(l.id, -1) } if (ev.key === 'ArrowDown') { ev.preventDefault(); store.moveLine(l.id, 1) } }}
+          className="-ml-1 grid cursor-grab touch-none place-items-center text-line-strong hover:text-ink"><GripVertical size={16} aria-hidden /></button>
+        <button type="button" aria-expanded={open} onClick={onToggle} className="group min-w-0 py-2.5 pl-1 pr-4 text-left">
+          <span className="flex items-center gap-1.5 font-medium">
+            <span className="line-clamp-2">{l.name}</span>
+            <ChevronDown size={15} className={cx('shrink-0 text-muted transition-transform duration-150', open && 'rotate-180')} aria-hidden />
+          </span>
+          <span className="line-clamp-2 text-[13px] tabular-nums text-muted">
+            {!l.tiers.length && <span className="font-medium text-error">Not in any option · </span>}
+            {!l.price && <span className="font-medium text-error">No price · </span>}
+            {costs ? <>{money(l.cost)} cost · {lineMargin(l).toFixed(1)}% margin · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
+              : l.desc || 'No description'}
+          </span>
+        </button>
+        <div className="self-center"><Stepper label={`Quantity of ${l.name}`} value={l.qty} onChange={(qty) => store.updateLine(l.id, { qty })} /></div>
+        <div className="self-center pr-2"><NumberField id={'price-' + l.id} label={`Price of ${l.name}`} prefix="$" max={LIMITS.price} invalid={flagged && !l.price} value={l.price} onChange={(price) => store.updateLine(l.id, { price })} className="h-9" /></div>
+        {options.length === 1 ? <span className="self-center text-center font-medium tabular-nums">{money(l.price * l.qty)}</span> : options.map((o, n) => {
+          const on = l.tiers.includes(o.id)
+          return (
+            <button key={o.id} type="button" role="checkbox" aria-checked={on} aria-label={`${l.name} in ${o.name}`}
+              onClick={() => store.updateLine(l.id, { tiers: on ? l.tiers.filter((x) => x !== o.id) : [...l.tiers, o.id] })}
+              className={cx('grid min-h-14 place-items-center transition-colors duration-150', store.option.id === o.id && !flash && !flagged ? 'bg-focus-col' : 'hover:bg-sunken')}>
+              <Tick key={String(on)} on={on} delay={fresh ? 0.18 + n * 0.07 : 0} />
+            </button>
+          )
+        })}
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease: EASE }} className="relative overflow-hidden">
+            <LineDetails line={l} store={store} flagged={flagged} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Reorder.Item>
+  )
+}
+
+function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; flagged: boolean }) {
+  return (
+    <div className="flex flex-wrap items-end gap-3 pb-8 pl-7 pr-2 pt-1">
+      {isCustom(l.id) && <label className="min-w-44 flex-1 text-[13px] text-muted">Name
+        <input value={l.name} maxLength={80} onChange={(ev) => store.updateLine(l.id, { name: ev.target.value })} onBlur={() => !l.name.trim() && store.updateLine(l.id, { name: 'Custom line' })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:border-line-strong" />
+      </label>}
+      <label className="min-w-60 flex-1 text-[13px] text-muted">Description
+        <input value={l.desc} maxLength={200} placeholder="What the homeowner reads" onChange={(ev) => store.updateLine(l.id, { desc: ev.target.value })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
+      </label>
+      <div className="w-24 text-[13px] text-muted">Your cost<NumberField label="Your cost" prefix="$" max={LIMITS.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
+      <div className="w-24 text-[13px] text-muted">Labor, hours<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>
+      {!l.labor && <NoLabor line={l} store={store} />}
+      <button type="button" onClick={() => store.removeLine(l)} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium text-error hover:bg-error-bg"><Trash2 size={15} aria-hidden />Remove</button>
+    </div>
+  )
+}
+
+export function NoLabor({ line: l, store }: { line: Line; store: Store }) {
+  return (
+    <label className="flex h-9 cursor-pointer items-center gap-2 max-md:h-12">
+      <input type="checkbox" className="size-4 accent-brand max-md:size-5" checked={!!l.noLaborOk} onChange={(ev) => store.updateLine(l.id, { noLaborOk: ev.target.checked })} />No labor needed
+    </label>
+  )
+}

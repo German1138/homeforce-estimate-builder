@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'Inter Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+
+/* Tokens are named by role, so dark mode is its own palette and not an inversion. */
+:root {
+  --canvas: #eef0f2; --surface: #ffffff; --raised: #ffffff; --sunken: #f5f6f7;
+  --line: #e2e5e8; --line-strong: #8b949c;
+  --ink: #16191c; --muted: #59626a;
+  --brand: #234f6b; --brand-ink: #ffffff; --brand-text: #234f6b;
+  --focus-col: #edf4f8; --flash: #cfe4f0;
+  --warn: #8a4b08; --warn-bg: #fdf1e1;
+  --good: #1d6b45; --error: #b3261e; --error-bg: #fdecea;
+}
+.dark {
+  color-scheme: dark;
+  --canvas: #0c0f11; --surface: #15191c; --raised: #1f2529; --sunken: #1a1f23;
+  --line: #2b3237; --line-strong: #77838c;
+  --ink: #eceff1; --muted: #a3adb5;
+  --brand: #a5d0e8; --brand-ink: #0d2230; --brand-text: #a5d0e8;
+  --focus-col: #1a2830; --flash: #28495c;
+  --warn: #f2b46b; --warn-bg: #33261a;
+  --good: #7fd0a5; --error: #ffaaa2; --error-bg: #3a1f1d;
+}
+@theme inline {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-canvas: var(--canvas); --color-surface: var(--surface); --color-raised: var(--raised);
+  --color-sunken: var(--sunken); --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink); --color-muted: var(--muted);
+  --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-brand-text: var(--brand-text);
+  --color-focus-col: var(--focus-col); --color-flash: var(--flash);
+  --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-good: var(--good); --color-error: var(--error); --color-error-bg: var(--error-bg);
+}
+@layer base {
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 14px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+  ::selection { background: var(--flash); }
+  * { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
+  [data-rich] ul { list-style: disc; padding-left: 1.25rem; }
+  textarea, input, [data-rich] { caret-color: var(--brand-text); }
+}
