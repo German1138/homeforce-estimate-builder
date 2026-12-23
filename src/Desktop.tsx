@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
-import { diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, totals, unsolvedLines, type Line } from './estimate'
+import { changes, diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, totals, unsolvedLines, type Line } from './estimate'
 import { AddBar } from './AddItem'
-import { BeforeSend, Breakdown, Details, OptionEditor } from './Summary'
+import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
 import { Button, cx, Delta, EASE, Money, NumberField, Stepper, Tick } from './ui'
 import type { Store } from './store'
@@ -15,6 +15,7 @@ export function Desktop({ store }: { store: Store }) {
   const { estimate: e, option, flagged } = store
   const [costs, setCosts] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
+  const { prev, added } = changes(e, option.id)
   // A line stays highlighted until its problem is solved.
   const unsolved = unsolvedLines(e, flagged.key)
   const isFlagged = (id: string) => flagged.ids.includes(id) && unsolved.has(id)
@@ -97,10 +98,11 @@ export function Desktop({ store }: { store: Store }) {
               })}
             </div>
 
+            <OptionDiff store={store} className="border-b border-line px-5 py-3 pl-12" />
             <Reorder.Group axis="y" values={e.lines} onReorder={(lines) => store.patch({ lines })} className="px-5">
               <AnimatePresence initial={false}>
                 {e.lines.map((l) => (
-                  <Row key={l.id} line={l} store={store} costs={costs} fresh={store.justAdded === l.id} flagged={isFlagged(l.id)}
+                  <Row key={l.id} line={l} store={store} costs={costs} newIn={prev && added.includes(l) ? option.name : undefined} fresh={store.justAdded === l.id} flagged={isFlagged(l.id)}
                     open={openId === l.id} onToggle={() => setOpenId(openId === l.id ? null : l.id)} />
                 ))}
               </AnimatePresence>
@@ -123,7 +125,7 @@ export function Desktop({ store }: { store: Store }) {
   )
 }
 
-function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: Line; store: Store; costs: boolean; fresh: boolean; flagged: boolean; open: boolean; onToggle: () => void }) {
+function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: { line: Line; store: Store; costs: boolean; newIn?: string; fresh: boolean; flagged: boolean; open: boolean; onToggle: () => void }) {
   const { options } = store.estimate
   const drag = useDragControls()
   const reduce = useReducedMotion()
@@ -154,6 +156,7 @@ function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: 
             <ChevronDown size={15} className={cx('shrink-0 text-muted transition-transform duration-150', open && 'rotate-180')} aria-hidden />
           </span>
           <span className="line-clamp-2 text-[13px] tabular-nums text-muted">
+            {newIn && <NewBadge>{`New in ${newIn}`}</NewBadge>}
             {!l.tiers.length && <span className="font-medium text-error">Not in any option · </span>}
             {!l.price && <span className="font-medium text-error">No price · </span>}
             {costs ? <>{l.cost ? `${money(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>

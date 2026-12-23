@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Presentation, Send, Star, Trash2, X } from 'lucide-react'
-import { diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, unsolvedLines, type Line } from './estimate'
+import { changes, diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
 import { NoLabor } from './Desktop'
-import { BeforeSend, Breakdown, Details, OptionEditor } from './Summary'
+import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
 import { Button, cx, Delta, EASE, Money, NumberField, OptionPicker, Stepper } from './ui'
 import type { Store } from './store'
@@ -19,6 +19,7 @@ export function Phone({ store }: { store: Store }) {
   const lines = e.lines.filter((l) => l.tiers.includes(option.id))
   const loose = e.lines.filter((l) => !l.tiers.length)
   const t = totals(e, option.id)
+  const { prev, added } = changes(e, option.id)
   const editing = sheet?.kind === 'line' ? e.lines.find((l) => l.id === sheet.id) : undefined
   const unsolved = unsolvedLines(e, flagged.key)
   const isFlagged = (id: string) => flagged.ids.includes(id) && unsolved.has(id)
@@ -37,7 +38,7 @@ export function Phone({ store }: { store: Store }) {
     return () => clearTimeout(k)
   }, [flagged.k])
 
-  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => open(l.id)} onRemove={() => store.removeLine(l)} />
+  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} isNew={!!prev && added.includes(l)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => open(l.id)} onRemove={() => store.removeLine(l)} />
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
       <header className="flex items-center gap-1 px-2 pt-2">
@@ -65,6 +66,7 @@ export function Phone({ store }: { store: Store }) {
       </div>
 
       <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+        <OptionDiff store={store} className="-mx-4 border-b border-line px-4 py-3" />
         <div className="flex items-center justify-between gap-2 pt-1">
           <h2 className="truncate font-semibold">{lines.length} {lines.length === 1 ? 'item' : 'items'}</h2>
           <button type="button" aria-pressed={costs} onClick={() => setCosts(!costs)} className="-mr-2 flex h-11 shrink-0 items-center gap-1.5 px-2 text-sm text-muted">
@@ -108,7 +110,7 @@ export function Phone({ store }: { store: Store }) {
   )
 }
 
-function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen, onRemove }: { line: Line; label: string; costs: boolean; fresh: boolean; flagged: boolean; onOpen: () => void; onRemove: () => void }) {
+function PhoneRow({ line: l, label, isNew, costs, fresh, flagged, onOpen, onRemove }: { line: Line; label: string; isNew: boolean; costs: boolean; fresh: boolean; flagged: boolean; onOpen: () => void; onRemove: () => void }) {
   const reduce = useReducedMotion()
   const drag = useDragControls()
   const el = useRef<HTMLLIElement>(null)
@@ -142,7 +144,7 @@ function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen, onRemove }: {
       <button type="button" onPointerDown={(ev) => { swiped.current = false; swipe.start(ev) }} onClick={() => { if (!swiped.current) onOpen() }} className="flex min-h-16 touch-pan-y select-none min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
-          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
+          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
           {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${money(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
         </span>
         <span className="font-medium tabular-nums">{money(l.price * l.qty)}</span>

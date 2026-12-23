@@ -17,6 +17,8 @@ export type CatalogItem = {
   /** Hours of labor. null or 0 means no labor. */
   labor: number | null
   taxable?: boolean
+  /** Items of the same category stand in for each other, so a change between options reads as a replacement. */
+  category?: 'system'
 }
 /** A line exists once on the estimate and says which options include it. */
 export type Line = CatalogItem & { qty: number; tiers: string[]; noLaborOk?: boolean }
@@ -65,7 +67,8 @@ export function totals(e: Estimate, option: string) {
   }
 }
 
-function changes(e: Estimate, option: string) {
+/** What an option gains and loses against the one before it. */
+export function changes(e: Estimate, option: string) {
   const i = e.options.findIndex((o) => o.id === option)
   const prev = i > 0 ? e.options[i - 1] : undefined
   const mine = e.lines.filter((l) => l.tiers.includes(option))
@@ -76,6 +79,19 @@ function changes(e: Estimate, option: string) {
   }
 }
 
+/** The same changes, with same-category items paired up as replacements. */
+export function comparison(e: Estimate, option: string) {
+  const { prev, added, removed } = changes(e, option)
+  if (!prev) return null
+  const adds = [...added], removes: Line[] = [], swaps: { from: Line; to: Line }[] = []
+  for (const from of removed) {
+    const i = from.category ? adds.findIndex((l) => l.category === from.category) : -1
+    if (i < 0) removes.push(from)
+    else swaps.push({ from, to: adds.splice(i, 1)[0] })
+  }
+  return { prev, adds, removes, swaps, price: Math.round(totals(e, option).total) - Math.round(totals(e, prev.id).total) }
+}
+
 /** "+3, −1 vs Good": what changes from the option before it. */
 export function diffLabel(e: Estimate, option: string) {
   const { prev, added, removed } = changes(e, option)
@@ -84,11 +100,14 @@ export function diffLabel(e: Estimate, option: string) {
   return [added.length && `+${added.length}`, removed.length && `−${removed.length}`].filter(Boolean).join(', ') + ` vs ${prev.name}`
 }
 
+/** Without the size after the dash. */
+export const shortName = (l: CatalogItem) => l.name.split(' — ')[0]
+
 /** A first draft of the option description, built only from what is on the estimate. */
 export function blurbFromItems(e: Estimate, option: string) {
   const { prev, added, removed } = changes(e, option)
   const list = (a: Line[]) => {
-    const n = a.map((l) => l.name.split(' — ')[0])
+    const n = a.map(shortName)
     return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`
   }
   if (!prev) return added.length ? `Includes ${list(added)}.` : ''
@@ -154,9 +173,9 @@ export const INITIAL: Estimate = {
     { id: 'a2', what: 'Job #17067 created', by: 'Dale Hendricks', at: 'Dec 5, 11:15 PM' },
   ],
   lines: [
-    { id: 'sys-good', name: 'Carrier Comfort 14 SEER2 AC + 80% Furnace — 3 Ton', desc: 'Single-stage comfort, 10-year parts and 1-year labor.', price: 10950, cost: 5296.3, labor: 10, taxable: true, qty: 1, tiers: ['good'] },
-    { id: 'sys-better', name: 'Carrier Performance 16 SEER2 AC + 96% Two-Stage Furnace — 3 Ton', desc: 'Two-stage comfort, quieter operation, 10-year parts and 2-year labor.', price: 13950, cost: 6692.6, labor: 12, taxable: true, qty: 1, tiers: ['better'] },
-    { id: 'sys-best', name: 'Carrier Infinity 20 SEER2 AC + 98% Variable Furnace — 3 Ton', desc: 'Variable-speed comfort, 10-year parts and labor.', price: 19640, cost: 10136.6, labor: 14, taxable: true, qty: 1, tiers: ['best'] },
+    { id: 'sys-good', name: 'Carrier Comfort 14 SEER2 AC + 80% Furnace — 3 Ton', desc: 'Single-stage comfort, 10-year parts and 1-year labor.', price: 10950, cost: 5296.3, labor: 10, taxable: true, category: 'system', qty: 1, tiers: ['good'] },
+    { id: 'sys-better', name: 'Carrier Performance 16 SEER2 AC + 96% Two-Stage Furnace — 3 Ton', desc: 'Two-stage comfort, quieter operation, 10-year parts and 2-year labor.', price: 13950, cost: 6692.6, labor: 12, taxable: true, category: 'system', qty: 1, tiers: ['better'] },
+    { id: 'sys-best', name: 'Carrier Infinity 20 SEER2 AC + 98% Variable Furnace — 3 Ton', desc: 'Variable-speed comfort, 10-year parts and labor.', price: 19640, cost: 10136.6, labor: 14, taxable: true, category: 'system', qty: 1, tiers: ['best'] },
     { id: 'uv', name: 'UV Air Purifier Installation', desc: 'Germicidal UV lamp in the air handler keeps mold and bacteria off the coil.', price: 649, cost: 188.7, labor: 1, qty: 1, tiers: all },
     { id: 'surge', name: 'Surge Protector (condenser)', desc: '', price: 349, cost: 55, labor: null, qty: 1, tiers: all },
     { id: 'thermo', name: 'Install Smart Thermostat (ecobee Premium)', desc: 'ecobee Premium with room sensor, installed and configured.', price: 549, cost: 302.7, labor: 1, qty: 1, tiers: ['better', 'best'] },

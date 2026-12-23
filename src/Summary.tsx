@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AlertCircle, Copy, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
-import { blurbFromItems, issues, LIMITS, money, totals } from './estimate'
+import { blurbFromItems, comparison, issues, LIMITS, money, shortName, totals, type Line } from './estimate'
 import { cx, Money, NumberField } from './ui'
 import type { Store } from './store'
 
@@ -29,6 +29,31 @@ export function Breakdown({ store, costs, big }: { store: Store; costs: boolean;
     </dl>
   )
 }
+
+/** What sets this option apart from the one before it, by name. */
+export function OptionDiff({ store, className }: { store: Store; className?: string }) {
+  const c = comparison(store.estimate, store.option.id)
+  if (!c) return null
+  const names = (a: Line[]) => a.map(shortName).join(', ')
+  const rows = [
+    ...c.swaps.map((s) => ({ key: s.to.id, label: 'Replaces', text: <><span className="text-muted">{shortName(s.from)}</span> with {shortName(s.to)}</> })),
+    c.adds.length > 0 && { key: 'adds', label: 'Adds', text: names(c.adds) },
+    c.removes.length > 0 && { key: 'removes', label: 'Removes', text: names(c.removes) },
+  ].filter((r) => r !== false)
+  return (
+    <section aria-label={`${store.option.name} compared with ${c.prev.name}`} className={className}>
+      <p className="font-semibold tabular-nums">{c.price ? `${money(Math.abs(c.price))} ${c.price > 0 ? 'more' : 'less'} than ${c.prev.name}` : `Same price as ${c.prev.name}`}</p>
+      {rows.length ? (
+        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px] leading-snug">
+          {rows.map((r) => <div key={r.key} className="contents"><dt className="font-medium text-brand-text">{r.label}</dt><dd className="break-words">{r.text}</dd></div>)}
+        </dl>
+      ) : <p className="mt-1 text-[13px] text-muted">Same items</p>}
+    </section>
+  )
+}
+
+/** Marks an item the option before doesn't have. */
+export const NewBadge = ({ children }: { children: string }) => <><span className="mr-0.5 inline-block rounded bg-focus-col px-1.5 font-medium text-brand-text">{children}</span>{' '}</>
 
 /** Name, description and actions for the option being edited. */
 export function OptionEditor({ store }: { store: Store }) {
