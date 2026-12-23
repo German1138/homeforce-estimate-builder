@@ -114,9 +114,13 @@ export function issues(e: Estimate): Issue[] {
     if (!e.lines.some((l) => l.tiers.includes(o.id))) out.push({ key: 'empty-' + o.id, blocking: true, text: `${o.name} has no items`, lines: [], option: o.id })
   add('option', true, e.lines.filter((l) => !l.tiers.length), 'isn’t in any option', 'aren’t in any option')
   add('price', true, e.lines.filter((l) => !l.price), 'has no price', 'have no price')
+  add('cost', false, e.lines.filter((l) => !l.cost && l.tiers.length), 'has no cost', 'have no cost')
   add('labor', false, e.lines.filter((l) => lacksLabor(l) && l.tiers.length), 'has no labor', 'have no labor')
   return out
 }
+
+/** Lines that still have a problem. With a key, only that kind of problem counts. */
+export const unsolvedLines = (e: Estimate, key?: string) => new Set(issues(e).filter((i) => !key || i.key === key).flatMap((i) => i.lines))
 
 export const lineMargin = (l: CatalogItem) => (l.price ? ((l.price - l.cost) / l.price) * 100 : 0)
 export const money = (n: number, cents = false) =>

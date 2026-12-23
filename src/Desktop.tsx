@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
-import { diffLabel, isCustom, issues, lacksLabor, LIMITS, lineMargin, money, totals, type Line } from './estimate'
+import { diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, totals, unsolvedLines, type Line } from './estimate'
 import { AddBar } from './AddItem'
 import { BeforeSend, Breakdown, Details, OptionEditor } from './Summary'
 import { Extras } from './Extras'
@@ -16,7 +16,7 @@ export function Desktop({ store }: { store: Store }) {
   const [costs, setCosts] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
   // A line stays highlighted until its problem is solved.
-  const unsolved = new Set(issues(e).flatMap((i) => i.lines))
+  const unsolved = unsolvedLines(e, flagged.key)
   const isFlagged = (id: string) => flagged.ids.includes(id) && unsolved.has(id)
 
   useEffect(() => {
@@ -26,8 +26,9 @@ export function Desktop({ store }: { store: Store }) {
     const t = setTimeout(() => {
       document.getElementById('line-' + id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       const l = e.lines.find((x) => x.id === id)
-      const field = !l?.price ? 'price-' : lacksLabor(l) ? 'labor-' : null
-      if (field) document.getElementById(field + id)?.focus({ preventScroll: true })
+      const asked = ['price', 'cost', 'labor'].find((f) => f === flagged.key)
+      const field = asked ?? (!l?.price ? 'price' : !l.cost ? 'cost' : lacksLabor(l) ? 'labor' : null)
+      if (field) document.getElementById(field + '-' + id)?.focus({ preventScroll: true })
     }, 260)
     return () => clearTimeout(t)
   }, [flagged.k])
@@ -155,7 +156,7 @@ function Row({ line: l, store, costs, fresh, flagged, open, onToggle }: { line: 
           <span className="line-clamp-2 text-[13px] tabular-nums text-muted">
             {!l.tiers.length && <span className="font-medium text-error">Not in any option · </span>}
             {!l.price && <span className="font-medium text-error">No price · </span>}
-            {costs ? <>{money(l.cost)} cost · {lineMargin(l).toFixed(1)}% margin · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
+            {costs ? <>{l.cost ? `${money(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
               : l.desc || 'No description'}
           </span>
         </button>
@@ -192,7 +193,7 @@ function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; fl
       <label className="min-w-60 flex-1 text-[13px] text-muted">Description
         <input value={l.desc} maxLength={200} placeholder="What the homeowner reads" onChange={(ev) => store.updateLine(l.id, { desc: ev.target.value })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
       </label>
-      <div className="w-24 text-[13px] text-muted">Your cost<NumberField label="Your cost" prefix="$" max={LIMITS.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
+      <div className="w-24 text-[13px] text-muted">Your cost<NumberField id={'cost-' + l.id} label="Your cost" prefix="$" max={LIMITS.cost} invalid={flagged && !l.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
       <div className="w-24 text-[13px] text-muted">Labor, hours<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>
       {!l.labor && <NoLabor line={l} store={store} />}
       <button type="button" onClick={() => store.removeLine(l)} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium text-error hover:bg-error-bg"><Trash2 size={15} aria-hidden />Remove</button>

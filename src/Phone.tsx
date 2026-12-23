@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Presentation, Send, Star, Trash2, X } from 'lucide-react'
-import { diffLabel, isCustom, issues, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, type Line } from './estimate'
+import { diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, OptionEditor } from './Summary'
@@ -9,7 +9,7 @@ import { Extras } from './Extras'
 import { Button, cx, Delta, EASE, Money, NumberField, OptionPicker, Stepper } from './ui'
 import type { Store } from './store'
 
-type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean } | null
+type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean; toCost?: boolean } | null
 
 export function Phone({ store }: { store: Store }) {
   const { estimate: e, option, flagged } = store
@@ -20,8 +20,10 @@ export function Phone({ store }: { store: Store }) {
   const loose = e.lines.filter((l) => !l.tiers.length)
   const t = totals(e, option.id)
   const editing = sheet?.kind === 'line' ? e.lines.find((l) => l.id === sheet.id) : undefined
-  const unsolved = new Set(issues(e).flatMap((i) => i.lines))
+  const unsolved = unsolvedLines(e, flagged.key)
   const isFlagged = (id: string) => flagged.ids.includes(id) && unsolved.has(id)
+  // While reviewing costs, a line opens on its cost field.
+  const open = (id: string) => setSheet({ kind: 'line', id, toCost: flagged.key === 'cost' && isFlagged(id) })
 
   useEffect(() => {
     const first = e.lines.find((l) => l.id === flagged.ids[0])
@@ -30,11 +32,12 @@ export function Phone({ store }: { store: Store }) {
     const has = (o: string) => flagged.ids.filter((id) => e.lines.find((l) => l.id === id)?.tiers.includes(o)).length
     const best = [...e.options].sort((x, y) => has(y.id) - has(x.id))[0]
     if (has(best.id) > has(option.id)) store.setCurrent(best.id)
+    if (flagged.key === 'cost') open(first.id)
     const k = setTimeout(() => document.getElementById('m-' + first.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320)
     return () => clearTimeout(k)
   }, [flagged.k])
 
-  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => setSheet({ kind: 'line', id: l.id })} onRemove={() => store.removeLine(l)} />
+  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => open(l.id)} onRemove={() => store.removeLine(l)} />
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
       <header className="flex items-center gap-1 px-2 pt-2">
@@ -97,7 +100,7 @@ export function Phone({ store }: { store: Store }) {
             {sheet.kind === 'add' && <AddSheetBody store={store} onDone={(id) => { setSheet({ kind: 'line', id, added: !isCustom(id) }); if (!store.target.includes(option.id)) store.setCurrent(store.target[0]) }} />}
             {sheet.kind === 'total' && <Breakdown big store={store} costs={costs} />}
             {sheet.kind === 'check' && <BeforeSend store={store} onReview={() => setSheet(null)} onSent={() => setSheet(null)} />}
-            {editing && <EditLine line={editing} store={store} costs={costs} setCosts={setCosts} onRemove={() => { setSheet(null); store.removeLine(editing) }} />}
+            {editing && <EditLine line={editing} store={store} costs={costs} toCost={sheet.kind === 'line' && sheet.toCost} setCosts={setCosts} onRemove={() => { setSheet(null); store.removeLine(editing) }} />}
           </Sheet>
         )}
       </AnimatePresence>
@@ -139,8 +142,8 @@ function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen, onRemove }: {
       <button type="button" onPointerDown={(ev) => { swiped.current = false; swipe.start(ev) }} onClick={() => { if (!swiped.current) onOpen() }} className="flex min-h-16 touch-pan-y select-none min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
-          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
-          {costs && <span className="block text-[13px] tabular-nums text-muted">{money(l.cost)} cost · {lineMargin(l).toFixed(1)}% · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
+          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
+          {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${money(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
         </span>
         <span className="font-medium tabular-nums">{money(l.price * l.qty)}</span>
         <ChevronRight size={18} className="-mr-1 shrink-0 text-muted" aria-hidden />
@@ -151,13 +154,19 @@ function PhoneRow({ line: l, label, costs, fresh, flagged, onOpen, onRemove }: {
   )
 }
 
-function EditLine({ line: l, store, costs, setCosts, onRemove }: { line: Line; store: Store; costs: boolean; setCosts: (v: boolean) => void; onRemove: () => void }) {
+function EditLine({ line: l, store, costs, toCost, setCosts, onRemove }: { line: Line; store: Store; costs: boolean; toCost?: boolean; setCosts: (v: boolean) => void; onRemove: () => void }) {
   const { options } = store.estimate
   const here = store.option.id
   const lines = store.estimate.lines.filter((x) => x.tiers.includes(here))
   const i = lines.findIndex((x) => x.id === l.id)
   const set = (p: Partial<Line>) => store.updateLine(l.id, p)
-  useEffect(() => { if (isCustom(l.id) && !l.price) document.getElementById('sheet-price')?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    const field = document.getElementById(toCost ? 'sheet-cost' : 'sheet-price')
+    if (toCost || (isCustom(l.id) && !l.price)) field?.focus({ preventScroll: true })
+    if (!toCost) return
+    const t = setTimeout(() => field?.scrollIntoView({ block: 'nearest' }), 320)
+    return () => clearTimeout(t)
+  }, [])
   const move = 'grid size-12 place-items-center rounded-lg border border-line text-muted disabled:opacity-40'
   return (
     <div className="space-y-5 text-base">
@@ -174,13 +183,14 @@ function EditLine({ line: l, store, costs, setCosts, onRemove }: { line: Line; s
       </div>}
       <div className="flex items-center justify-between"><span>Quantity</span><Stepper big label="Quantity" value={l.qty} onChange={(qty) => set({ qty })} /></div>
       <div className="flex items-center justify-between gap-3"><span>Price<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField id="sheet-price" label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
-      {costs ? <>
-        <div className="flex items-center justify-between gap-3"><span>Cost<span className="block text-sm tabular-nums text-muted">What you pay · {lineMargin(l).toFixed(1)}% margin</span></span><NumberField label="Cost" prefix="$" max={LIMITS.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
+      {/* A cost review shows the costs in this sheet only, not in the list behind it. */}
+      {costs || toCost ? <>
+        <div className="flex items-center justify-between gap-3"><span>Cost<span className="block text-sm tabular-nums text-muted">What you pay{l.cost > 0 && ` · ${lineMargin(l).toFixed(1)}% margin`}</span></span><NumberField id="sheet-cost" label="Cost" prefix="$" max={LIMITS.cost} invalid={toCost && !l.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
         <div>
           <div className="flex items-center justify-between gap-3"><span>Labor, hours</span><NumberField label="Labor hours" max={LIMITS.labor} invalid={lacksLabor(l)} value={l.labor || null} onChange={(labor) => set({ labor })} className="h-12 w-36" /></div>
           {!l.labor && <NoLabor line={l} store={store} />}
         </div>
-      </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor{lacksLabor(l) && <span className="ml-auto text-sm text-warn">No labor</span>}</button>}
+      </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor<span className="ml-auto text-sm text-warn">{[!l.cost && 'No cost', lacksLabor(l) && 'No labor'].filter(Boolean).join(' · ')}</span></button>}
       <div className="flex items-center justify-between"><span>Order in the list</span>
         <span className="flex gap-2">
           <button type="button" aria-label="Move up" disabled={i < 1} onClick={() => store.moveLine(l.id, -1, here)} className={move}><ArrowUp size={20} aria-hidden /></button>

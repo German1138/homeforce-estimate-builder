@@ -80,7 +80,7 @@ export function BeforeSend({ store, onReview, onSent }: { store: Store; onReview
           <li key={i.key} className="flex min-h-10 items-center gap-2">
             <AlertCircle size={16} className={cx('shrink-0', i.blocking ? 'text-error' : 'text-warn')} aria-label={i.blocking ? 'Required' : 'Optional'} />
             <span className="flex-1">{i.text}</span>
-            <button type="button" className={link} onClick={() => { if (i.option) store.setCurrent(i.option); store.review(i.lines); onReview?.() }}>Review</button>
+            <button type="button" className={link} onClick={() => { if (i.option) store.setCurrent(i.option); store.review(i.lines, i.key); onReview?.() }}>Review</button>
           </li>
         ))}
       </ul>

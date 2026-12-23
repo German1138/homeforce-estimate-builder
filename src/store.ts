@@ -14,8 +14,8 @@ export function useEstimate() {
   const [addTo, setAddTo] = useState<string[]>(INITIAL.options.map((o) => o.id))
   const [notice, setNotice] = useState<Notice | null>(null)
   const [justAdded, setJustAdded] = useState<string | null>(null)
-  /** Lines the last review pointed at. k restarts the scroll when asked again. */
-  const [flagged, setFlagged] = useState<{ ids: string[]; k: number }>({ ids: [], k: 0 })
+  /** Lines the last review pointed at, and the issue it was about. k restarts the scroll when asked again. */
+  const [flagged, setFlagged] = useState<{ ids: string[]; key?: string; k: number }>({ ids: [], k: 0 })
   const [triedToSend, setTried] = useState(false)
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function useEstimate() {
   const say = (text: string, undo?: Undo) => setNotice({ text, undo, k: Date.now() })
   const option = estimate.options.find((o) => o.id === current) ?? estimate.options[0]
   const target = estimate.options.length === 1 ? [option.id] : estimate.options.map((o) => o.id).filter((id) => addTo.includes(id))
-  const review = (ids: string[]) => setFlagged({ ids, k: Date.now() })
+  const review = (ids: string[], key?: string) => setFlagged({ ids, key, k: Date.now() })
 
   /** Drops options, plus the items that were only in them. */
   const dropOptions = (gone: string[], text: string) => {
