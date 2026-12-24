@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Send, Star, Trash2, X } from 'lucide-react'
-import { cash, changes, diffLabel, isArea, isCustom, isHourly, isMeasured, laborOf, lacksLabor, lacksMeasure, LIMITS, lineMargin, optionsLabel, perUnit, totals, unitOf, unsolvedLines, type Line } from './estimate'
+import { cash, categoriesOf, changes, diffLabel, isArea, isCustom, isHourly, isMeasured, laborOf, lacksLabor, lacksMeasure, LIMITS, lineMargin, optionsLabel, perUnit, totals, unitOf, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
 import { Preview } from './Preview'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, MissingMeasure, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, Stages, UnitSelect } from './ui'
+import { Button, CategoryInput, cx, Delta, EASE, MissingMeasure, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, Stages, UnitSelect } from './ui'
 import type { Store } from './store'
 
 type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean; toCost?: boolean } | null
@@ -206,6 +206,10 @@ function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; sto
           {!laborOf(l) && <NoLabor line={l} store={store} />}
         </div>
       </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor<span className="ml-auto text-sm text-warn">{[!l.cost && 'No cost', lacksLabor(l) && 'No labor'].filter(Boolean).join(' · ')}</span></button>}
+      <label className="block">Category
+        <span className="block text-sm text-muted">Items in the same category are compared as alternatives</span>
+        <CategoryInput value={l.category} known={categoriesOf(store.estimate)} onChange={(category) => set({ category })} className="mt-1.5 h-12 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted" />
+      </label>
       <div className="flex items-center justify-between"><span>Order in the list</span>
         <span className="flex gap-2">
           <button type="button" aria-label="Move up" disabled={i < 1} onClick={() => store.moveLine(l.id, -1, here)} className={move}><ArrowUp size={20} aria-hidden /></button>

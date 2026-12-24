@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { Check, Minus, Plus } from 'lucide-react'
 import { areaOf, COUNTED, isArea, isMeasured, lacksMeasure, LIMITS, MEASURED, money, STAGE, STAGES, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
@@ -80,6 +80,15 @@ export function OptionPicker({ options, value, onChange, label, big, invalid }: 
 export function NameInput({ value, onChange, className }: { value: string; onChange: (name: string) => void; className: string }) {
   const before = useRef(value)
   return <input value={value} maxLength={80} onFocus={() => { before.current = value }} onChange={(e) => onChange(e.target.value)} onBlur={() => !value.trim() && onChange(before.current)} className={className} />
+}
+
+/** Items that share a category are alternatives: they get one row in the preview and read as a replacement. */
+export function CategoryInput({ value, known, onChange, className }: { value?: string; known: string[]; onChange: (category: string) => void; className: string }) {
+  const id = useId()
+  return <>
+    <input value={value ?? ''} list={id} maxLength={40} placeholder="None" onChange={(e) => onChange(e.target.value)} className={className} />
+    <datalist id={id}>{known.map((c) => <option key={c} value={c} />)}</datalist>
+  </>
 }
 
 /** Money and hours. Stops at max and says so, and keeps at most two decimals. */

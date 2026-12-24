@@ -1,5 +1,5 @@
 import { Check, Star } from 'lucide-react'
-import { cash, comparison, isMeasured, issues, money, shortName, totals, unitOf, type Estimate, type Option } from './estimate'
+import { cash, comparison, isMeasured, issues, money, sameCategory, shortName, totals, unitOf, type Estimate, type Line, type Option } from './estimate'
 import { PhotoGrid } from './Extras'
 import { Button, cx } from './ui'
 import type { Store } from './store'
@@ -59,18 +59,18 @@ function OptionCard({ store, option: o }: { store: Store; option: Option }) {
 }
 
 type CompareRow = { key: string; name: string; desc: string; cells: (string | boolean)[] }
-/** One row per item. Items of one category share a row, so three systems read as one choice. */
+const amount = (l: Line) => (l.qty > 0 && (isMeasured(l) || l.qty > 1) ? ` · ${l.qty.toLocaleString('en-US')}${unitOf(l) === 'each' ? '' : ` ${unitOf(l)}${isMeasured(l) ? '' : 's'}`}` : '')
+/** One row per item. Items of one category share a row under its name, so alternatives read as one choice. */
 function compareRows(e: Estimate): CompareRow[] {
   const used = e.lines.filter((l) => l.tiers.length)
   const rows: CompareRow[] = []
   for (const l of used) {
-    const kin = l.category ? used.filter((x) => x.category === l.category) : []
+    const kin = used.filter((x) => sameCategory(x, l))
     if (kin.length > 1) {
-      if (kin[0] === l) rows.push({ key: l.id, name: 'Heating and cooling system', desc: '', cells: e.options.map((o) => kin.filter((x) => x.tiers.includes(o.id)).map(shortName).join(' and ')) })
+      if (kin[0] === l) rows.push({ key: l.id, name: l.category!.trim(), desc: '', cells: e.options.map((o) => kin.filter((x) => x.tiers.includes(o.id)).map((x) => shortName(x) + amount(x)).join(' and ')) })
       continue
     }
-    const amount = l.qty > 0 && (isMeasured(l) || l.qty > 1) ? ` · ${l.qty.toLocaleString('en-US')}${unitOf(l) === 'each' ? '' : ' ' + unitOf(l)}` : ''
-    rows.push({ key: l.id, name: l.name + amount, desc: l.desc, cells: e.options.map((o) => l.tiers.includes(o.id)) })
+    rows.push({ key: l.id, name: l.name + amount(l), desc: l.desc, cells: e.options.map((o) => l.tiers.includes(o.id)) })
   }
   return rows
 }
