@@ -76,6 +76,12 @@ export function OptionPicker({ options, value, onChange, label, big, invalid }: 
   )
 }
 
+/** An item's name. Left empty, it goes back to what it was. */
+export function NameInput({ value, onChange, className }: { value: string; onChange: (name: string) => void; className: string }) {
+  const before = useRef(value)
+  return <input value={value} maxLength={80} onFocus={() => { before.current = value }} onChange={(e) => onChange(e.target.value)} onBlur={() => !value.trim() && onChange(before.current)} className={className} />
+}
+
 /** Money and hours. Stops at max and says so, and keeps at most two decimals. */
 export function NumberField({ id, value, onChange, label, prefix, max, className, invalid }: { id?: string; value: number | null; onChange: (n: number) => void; label: string; prefix?: string; max: number; className?: string; invalid?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null)

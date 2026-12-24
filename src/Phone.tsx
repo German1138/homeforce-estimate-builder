@@ -6,7 +6,7 @@ import { AddSheetBody } from './AddItem'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NumberField, OptionPicker, Stepper } from './ui'
+import { Button, cx, Delta, EASE, Money, NameInput, NumberField, OptionPicker, Stepper } from './ui'
 import type { Store } from './store'
 
 type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean; toCost?: boolean } | null
@@ -172,9 +172,9 @@ function EditLine({ line: l, store, costs, toCost, setCosts, onRemove }: { line:
   const move = 'grid size-12 place-items-center rounded-lg border border-line text-muted disabled:opacity-40'
   return (
     <div className="space-y-5 text-base">
-      {isCustom(l.id) && <label className="block text-sm text-muted">Name
-        <input value={l.name} maxLength={80} onChange={(ev) => store.updateLine(l.id, { name: ev.target.value })} onBlur={() => !l.name.trim() && store.updateLine(l.id, { name: 'Custom line' })} className="mt-1 h-12 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink" />
-      </label>}
+      <label className="block text-sm text-muted">Name
+        <NameInput value={l.name} onChange={(name) => set({ name })} className="mt-1 h-12 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink" />
+      </label>
       <label className="block text-sm text-muted">Description
         <textarea rows={2} maxLength={200} value={l.desc} placeholder="What the homeowner reads" onChange={(ev) => set({ desc: ev.target.value })} className="mt-1 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-muted" />
       </label>

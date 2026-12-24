@@ -5,7 +5,7 @@ import { changes, diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, to
 import { AddBar } from './AddItem'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NumberField, Stepper, Tick } from './ui'
+import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Stepper, Tick } from './ui'
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
@@ -190,9 +190,9 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
 function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; flagged: boolean }) {
   return (
     <div className="flex flex-wrap items-end gap-3 pb-8 pl-7 pr-2 pt-1">
-      {isCustom(l.id) && <label className="min-w-44 flex-1 text-[13px] text-muted">Name
-        <input value={l.name} maxLength={80} onChange={(ev) => store.updateLine(l.id, { name: ev.target.value })} onBlur={() => !l.name.trim() && store.updateLine(l.id, { name: 'Custom line' })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:border-line-strong" />
-      </label>}
+      <label className="min-w-44 flex-1 text-[13px] text-muted">Name
+        <NameInput value={l.name} onChange={(name) => store.updateLine(l.id, { name })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:border-line-strong" />
+      </label>
       <label className="min-w-60 flex-1 text-[13px] text-muted">Description
         <input value={l.desc} maxLength={200} placeholder="What the homeowner reads" onChange={(ev) => store.updateLine(l.id, { desc: ev.target.value })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
       </label>
