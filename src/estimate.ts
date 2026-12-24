@@ -31,6 +31,8 @@ export type CatalogItem = {
 }
 /** A line exists once on the estimate and says which options include it. */
 export type Line = CatalogItem & { qty: number; tiers: string[]; noLaborOk?: boolean; size?: Size }
+/** On top of the main discount, each with its own name. */
+export type Discount = { id: string; name: string; amount: number }
 export type Photo = { id: string; name: string; src: string | null; by: string; at: string }
 export type Activity = { id: string; what: string; by: string; at: string }
 
@@ -38,6 +40,7 @@ export type Estimate = {
   options: Option[]
   lines: Line[]
   discount: number
+  extraDiscounts: Discount[]
   recommended: string | null
   /** HTML from the small message editor. */
   message: string
@@ -77,7 +80,7 @@ export function totals(e: Estimate, option: string) {
   const lines = e.lines.filter((l) => l.tiers.includes(option))
   const sum = (f: (l: Line) => number) => lines.reduce((a, l) => a + f(l) * l.qty, 0)
   const subtotal = sum((l) => l.price)
-  const discount = Math.min(e.discount, subtotal)
+  const discount = Math.min(e.extraDiscounts.reduce((a, d) => a + d.amount, e.discount), subtotal)
   // The discount is spread over all lines, so it also lowers the taxable amount.
   const taxable = subtotal ? sum((l) => (l.taxable ? l.price : 0)) * (1 - discount / subtotal) : 0
   const tax = Math.round(taxable * TAX_RATE * 100) / 100
@@ -182,6 +185,7 @@ const all = ['good', 'better', 'best']
    screenshot; their names, times and uploaders are sample data. */
 export const INITIAL: Estimate = {
   discount: 300,
+  extraDiscounts: [],
   recommended: 'better',
   expires: null,
   message: 'Amanda, thanks for having us out. Here are your options — each includes the permit, cleanup and our workmanship guarantee.',

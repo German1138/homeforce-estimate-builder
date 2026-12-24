@@ -98,6 +98,15 @@ export function useEstimate() {
     removeOption: () => dropOptions([option.id], `${option.name} deleted`),
     keepOnly: () => dropOptions(estimate.options.filter((o) => o.id !== option.id).map((o) => o.id), `Kept only ${option.name}. Other options removed`),
 
+    addDiscount: () => set((e) => ({ ...e, extraDiscounts: [...e.extraDiscounts, { id: uid(), name: '', amount: 0 }] })),
+    updateDiscount: (id: string, p: { name?: string; amount?: number }) =>
+      set((e) => ({ ...e, extraDiscounts: e.extraDiscounts.map((d) => (d.id === id ? { ...d, ...p } : d)) })),
+    removeDiscount: (id: string) => {
+      const before = estimate.extraDiscounts, gone = before.find((d) => d.id === id)
+      set((e) => ({ ...e, extraDiscounts: e.extraDiscounts.filter((d) => d.id !== id) }))
+      if (gone?.amount) say(`${gone.name || 'Discount'} removed`, (e) => ({ ...e, extraDiscounts: before }))
+    },
+
     addActivity: (what: string) => set((e) => ({ ...e, activity: [{ id: uid(), what, by: ME, at: stamp() }, ...e.activity] })),
     addPhotos: (files: FileList) => {
       // Read now: the browser empties the list once the input is cleared.

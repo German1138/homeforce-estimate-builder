@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, Copy, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
+import { AlertCircle, Copy, Landmark, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
 import { blurbFromItems, comparison, issues, LIMITS, money, shortName, totals, type Line } from './estimate'
 import { cx, Money, NumberField } from './ui'
 import type { Store } from './store'
@@ -17,11 +17,23 @@ export function Breakdown({ store, costs, big }: { store: Store; costs: boolean;
         <dt className="text-muted">{e.options.length > 1 ? 'Discount, each option' : 'Discount'}</dt>
         <dd><NumberField label="Discount" prefix="−$" max={LIMITS.discount} value={e.discount} onChange={(discount) => store.patch({ discount })} className={big ? 'h-11 w-28' : 'h-9 w-24'} /></dd>
       </div>
+      {e.extraDiscounts.map((d) => (
+        <div key={d.id} className="flex items-center gap-1.5">
+          <dt className="min-w-0 flex-1"><input aria-label="Discount name" autoFocus={!big} value={d.name} maxLength={40} placeholder="Discount name" onChange={(ev) => store.updateDiscount(d.id, { name: ev.target.value })}
+            className={cx('w-full rounded-lg border border-line bg-surface px-2 placeholder:text-muted hover:border-line-strong', big ? 'h-11' : 'h-9')} /></dt>
+          <dd className="flex shrink-0 items-center">
+            <button type="button" aria-label={`Remove ${d.name || 'discount'}`} onClick={() => store.removeDiscount(d.id)} className={cx('grid place-items-center rounded-lg text-muted hover:bg-error-bg hover:text-error', big ? 'size-11' : 'h-9 w-7')}><X size={15} aria-hidden /></button>
+            <NumberField label={`Amount of ${d.name || 'discount'}`} prefix="−$" max={LIMITS.discount} value={d.amount} onChange={(amount) => store.updateDiscount(d.id, { amount })} className={big ? 'h-11 w-28' : 'h-9 w-24'} />
+          </dd>
+        </div>
+      ))}
+      <div><dt className="sr-only">More discounts</dt><dd><button type="button" onClick={store.addDiscount} className={cx(link, '-ml-2 flex items-center gap-1')}><Plus size={15} aria-hidden />Add discount</button></dd></div>
       <div className={row}><dt className="text-muted">Tax, 7.25% of {money(t.taxable)}</dt><dd><Money value={t.tax} cents /></dd></div>
       <div className={cx(row, 'border-t border-line pt-3 font-semibold', big ? 'text-xl' : 'text-lg')}>
         <dt className="truncate">{option.name} total</dt><dd><Money value={t.total} cents /></dd>
       </div>
       <div className={row}><dt className="text-muted">Financing from</dt><dd><Money value={t.monthly} cents />/mo</dd></div>
+      <button type="button" onClick={() => store.outOfScope('Pay over time')} className={cx(link, '-ml-2 flex items-center gap-1.5')}><Landmark size={15} aria-hidden />Pay over time</button>
       {costs && <>
         <div className={row}><dt className="text-muted">Profit</dt><dd><Money value={t.profit} /> · {t.margin.toFixed(1)}%</dd></div>
         <div className={row}><dt className="text-muted">Labor</dt><dd>{t.hours} h</dd></div>
