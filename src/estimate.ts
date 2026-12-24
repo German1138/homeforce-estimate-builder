@@ -6,6 +6,13 @@ import p3 from './photos/p3.jpg'
 export type Option = { id: string; name: string; blurb: string }
 export const MAX_OPTIONS = 4
 
+/** Counted units go up one by one. Measured ones take a size, and their price and cost are per unit. */
+export const COUNTED = ['each', 'set', 'hour'] as const
+export const MEASURED = ['sq ft', 'sq yd', 'lin ft'] as const
+export type Unit = (typeof COUNTED)[number] | (typeof MEASURED)[number]
+/** In feet. */
+export type Size = { length: number; width: number }
+
 export type CatalogItem = {
   id: string
   name: string
@@ -14,14 +21,16 @@ export type CatalogItem = {
   price: number
   /** What the company pays. */
   cost: number
-  /** Hours of labor. null or 0 means no labor. */
+  /** Missing means each. */
+  unit?: Unit
+  /** Hours of labor, for the whole job on measured items. null or 0 means no labor. */
   labor: number | null
   taxable?: boolean
   /** Items of the same category stand in for each other, so a change between options reads as a replacement. */
   category?: 'system'
 }
 /** A line exists once on the estimate and says which options include it. */
-export type Line = CatalogItem & { qty: number; tiers: string[]; noLaborOk?: boolean }
+export type Line = CatalogItem & { qty: number; tiers: string[]; noLaborOk?: boolean; size?: Size }
 export type Photo = { id: string; name: string; src: string | null; by: string; at: string }
 export type Activity = { id: string; what: string; by: string; at: string }
 
@@ -40,12 +49,25 @@ export type Estimate = {
 }
 
 export const ME = 'Dale Hendricks'
-export const LIMITS = { price: 999999, cost: 999999, labor: 200, qty: 999, discount: 99999 }
+export const LIMITS = { price: 999999, cost: 999999, labor: 200, qty: 999, measure: 99999, side: 9999, discount: 99999 }
 export const TAX_RATE = 0.0725
 const FINANCE_RATE = 220.4 / 16684.4 // ratio taken from the original screen
 
 /** Typed in by hand, so its name, price and cost still have to be filled in. */
 export const isCustom = (id: string) => id.startsWith('custom-')
+export const unitOf = (l: CatalogItem): Unit => l.unit ?? 'each'
+export const isMeasured = (l: CatalogItem) => (MEASURED as readonly string[]).includes(unitOf(l))
+export const isArea = (unit: Unit) => unit === 'sq ft' || unit === 'sq yd'
+export const areaOf = (s: Size, unit: Unit) => Math.round((s.length * s.width * 100) / (unit === 'sq yd' ? 9 : 1)) / 100
+/** A measured job takes the hours it takes, so only counted items multiply them. */
+const lineHours = (l: Line) => (l.labor ?? 0) * (isMeasured(l) ? 1 : l.qty)
+/** Changes the unit and keeps the quantity only where it still means something. */
+export function withUnit(l: Line, unit: Unit): Partial<Line> {
+  if (!isMeasured({ ...l, unit })) return { unit, size: undefined, qty: Math.min(LIMITS.qty, Math.max(1, Math.round(l.qty))) }
+  if (!isMeasured(l)) return { unit, size: undefined, qty: 0 }
+  if (!isArea(unit)) return { unit, size: undefined }
+  return { unit, qty: l.size?.length && l.size.width ? areaOf(l.size, unit) : l.qty }
+}
 export const lacksLabor = (l: Line) => !l.labor && !l.noLaborOk
 
 export function totals(e: Estimate, option: string) {
@@ -62,7 +84,7 @@ export function totals(e: Estimate, option: string) {
   return {
     count: lines.length, subtotal, discount, taxable, tax, total, profit,
     margin: revenue ? (profit / revenue) * 100 : 0,
-    hours: sum((l) => l.labor ?? 0),
+    hours: lines.reduce((a, l) => a + lineHours(l), 0),
     monthly: total * FINANCE_RATE,
   }
 }
@@ -133,6 +155,7 @@ export function issues(e: Estimate): Issue[] {
     if (!e.lines.some((l) => l.tiers.includes(o.id))) out.push({ key: 'empty-' + o.id, blocking: true, text: `${o.name} has no items`, lines: [], option: o.id })
   add('option', true, e.lines.filter((l) => !l.tiers.length), 'isn’t in any option', 'aren’t in any option')
   add('price', true, e.lines.filter((l) => !l.price), 'has no price', 'have no price')
+  add('measure', true, e.lines.filter((l) => isMeasured(l) && !l.qty), 'has no measurement', 'have no measurement')
   add('cost', false, e.lines.filter((l) => !l.cost && l.tiers.length), 'has no cost', 'have no cost')
   add('labor', false, e.lines.filter((l) => lacksLabor(l) && l.tiers.length), 'has no labor', 'have no labor')
   return out
@@ -144,6 +167,8 @@ export const unsolvedLines = (e: Estimate, key?: string) => new Set(issues(e).fi
 export const lineMargin = (l: CatalogItem) => (l.price ? ((l.price - l.cost) / l.price) * 100 : 0)
 export const money = (n: number, cents = false) =>
   (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 })
+/** Shows cents only when there are any. */
+export const cash = (n: number) => money(n, Math.round(n * 100) % 100 !== 0)
 export const stamp = () => new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 const all = ['good', 'better', 'best']
@@ -192,5 +217,9 @@ export const PRICE_BOOK: CatalogItem[] = [
   { id: 'lineset', name: 'Refrigerant Line Set, up to 30 ft', desc: 'New insulated copper line set.', price: 785, cost: 318, labor: 3 },
   { id: 'wire', name: 'Thermostat Wire Run', desc: 'New 8-conductor wire to the air handler.', price: 195, cost: 68, labor: 1 },
   { id: 'attic', name: 'Attic Insulation Top-Up', desc: 'Blown-in insulation to R-49.', price: 1480, cost: 690, labor: 6 },
+  { id: 'wrap', name: 'Duct Insulation Wrap', desc: 'R-8 foil-faced wrap on exposed ducts.', price: 4.5, cost: 1.6, labor: null, unit: 'sq ft' },
+  { id: 'blown', name: 'Blown-In Attic Insulation, R-49', desc: 'Priced by attic floor area.', price: 2.35, cost: 1.05, labor: null, unit: 'sq ft' },
+  { id: 'flex', name: 'Flexible Duct Run', desc: 'New insulated flex duct, hung and sealed.', price: 18, cost: 7.25, labor: null, unit: 'lin ft' },
+  { id: 'cover', name: 'Line Set Cover', desc: 'UV-rated channel over the exposed line set.', price: 14, cost: 4.8, labor: null, unit: 'lin ft' },
   { id: 'drain', name: 'Drain Pan with Float Switch', desc: 'Secondary pan with shutoff.', price: 245, cost: 82, labor: 1 },
 ]

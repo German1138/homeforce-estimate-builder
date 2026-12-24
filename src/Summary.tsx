@@ -12,7 +12,7 @@ export function Breakdown({ store, costs, big }: { store: Store; costs: boolean;
   const row = 'flex items-center justify-between gap-3'
   return (
     <dl className={cx('space-y-2 tabular-nums', big && 'text-base')}>
-      <div className={row}><dt className="text-muted">Subtotal</dt><dd><Money value={t.subtotal} /></dd></div>
+      <div className={row}><dt className="text-muted">Subtotal</dt><dd><Money value={t.subtotal} cents={t.subtotal % 1 !== 0} /></dd></div>
       <div className={row}>
         <dt className="text-muted">{e.options.length > 1 ? 'Discount, each option' : 'Discount'}</dt>
         <dd><NumberField label="Discount" prefix="−$" max={LIMITS.discount} value={e.discount} onChange={(discount) => store.patch({ discount })} className={big ? 'h-11 w-28' : 'h-9 w-24'} /></dd>

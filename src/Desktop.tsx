@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
-import { changes, diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, totals, unsolvedLines, type Line } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line } from './estimate'
 import { AddBar } from './AddItem'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Stepper, Tick } from './ui'
+import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Quantity, SizeFields, Tick, UnitSelect } from './ui'
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
-const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(180px,1fr) 76px 96px repeat(${n}, minmax(72px,104px)) 32px` })
+const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(140px,1fr) 76px 64px 96px repeat(${n}, minmax(72px,104px)) 32px` })
 
 export function Desktop({ store }: { store: Store }) {
   const { estimate: e, option, flagged } = store
@@ -27,20 +27,22 @@ export function Desktop({ store }: { store: Store }) {
     const t = setTimeout(() => {
       document.getElementById('line-' + id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       const l = e.lines.find((x) => x.id === id)
-      const asked = ['price', 'cost', 'labor'].find((f) => f === flagged.key)
-      const field = asked ?? (!l?.price ? 'price' : !l.cost ? 'cost' : lacksLabor(l) ? 'labor' : null)
+      const asked = ['price', 'measure', 'cost', 'labor'].find((f) => f === flagged.key)
+      const field = asked ?? (!l?.price ? 'price' : isMeasured(l) && !l.qty ? 'measure' : !l.cost ? 'cost' : lacksLabor(l) ? 'labor' : null)
       if (field) document.getElementById(field + '-' + id)?.focus({ preventScroll: true })
     }, 260)
     return () => clearTimeout(t)
   }, [flagged.k])
 
-  // Open what was just added. Focus stays in the search to keep adding, except for a custom line, which starts empty.
+  // Open what was just added. Focus stays in the search to keep adding, except for a line that starts with something empty.
   useEffect(() => {
     const id = store.justAdded
     if (!id) return
     setOpenId(id)
-    if (!isCustom(id)) return
-    const t = setTimeout(() => document.getElementById('price-' + id)?.focus({ preventScroll: true }), 380)
+    const added = e.lines.find((l) => l.id === id)
+    const empty = added && isMeasured(added) ? 'measure-' : isCustom(id) ? 'price-' : null
+    if (!empty) return
+    const t = setTimeout(() => document.getElementById(empty + id)?.focus({ preventScroll: true }), 380)
     return () => clearTimeout(t)
   }, [store.justAdded])
 
@@ -80,6 +82,7 @@ export function Desktop({ store }: { store: Store }) {
                 <button type="button" onClick={() => store.addOption()} className="flex h-9 items-center gap-1 rounded-lg px-2 text-[13px] text-muted hover:bg-sunken hover:text-ink"><Plus size={15} aria-hidden />Add option</button>
               </div>
               <span className="self-end pb-4 text-center text-[13px] text-muted">Qty</span>
+              <span className="self-end pb-4 pl-2 text-[13px] text-muted">Unit</span>
               <span className="self-end pb-4 pr-3 text-right text-[13px] text-muted">Price</span>
               {e.options.map((o) => {
                 const s = totals(e, o.id), on = option.id === o.id
@@ -159,13 +162,16 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
             {newIn && <NewBadge>{`New in ${newIn}`}</NewBadge>}
             {!l.tiers.length && <span className="font-medium text-error">Not in any option · </span>}
             {!l.price && <span className="font-medium text-error">No price · </span>}
-            {costs ? <>{l.cost ? `${money(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
+            {isMeasured(l) && !l.qty && <span className="font-medium text-error">No measurement · </span>}
+            {l.qty !== 1 && l.qty * l.price > 0 && <span className="text-ink">{cash(l.qty * l.price)} total · </span>}
+            {costs ? <>{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
               : l.desc || 'No description'}
           </span>
         </button>
-        <div className="self-center"><Stepper label={`Quantity of ${l.name}`} value={l.qty} onChange={(qty) => store.updateLine(l.id, { qty })} /></div>
+        <div className="self-center"><Quantity id={'measure-' + l.id} line={l} invalid={flagged && !l.qty} onChange={(p) => store.updateLine(l.id, p)} /></div>
+        <div className="self-center px-1"><UnitSelect line={l} onChange={(p) => store.updateLine(l.id, p)} className="h-9 w-full appearance-none px-1.5 text-[13px]" /></div>
         <div className="self-center pr-2"><NumberField id={'price-' + l.id} label={`Price of ${l.name}`} prefix="$" max={LIMITS.price} invalid={flagged && !l.price} value={l.price} onChange={(price) => store.updateLine(l.id, { price })} className="h-9" /></div>
-        {options.length === 1 ? <span className="self-center text-center font-medium tabular-nums">{money(l.price * l.qty)}</span> : options.map((o, n) => {
+        {options.length === 1 ? <span className="self-center text-center font-medium tabular-nums">{cash(l.price * l.qty)}</span> : options.map((o, n) => {
           const on = l.tiers.includes(o.id)
           return (
             <button key={o.id} type="button" role="checkbox" aria-checked={on} aria-label={`${l.name} in ${o.name}`}
@@ -197,8 +203,9 @@ function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; fl
       <label className="min-w-60 flex-1 text-[13px] text-muted">Description
         <input value={l.desc} maxLength={200} placeholder="What the homeowner reads" onChange={(ev) => store.updateLine(l.id, { desc: ev.target.value })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
       </label>
-      <div className="w-24 text-[13px] text-muted">Your cost<NumberField id={'cost-' + l.id} label="Your cost" prefix="$" max={LIMITS.cost} invalid={flagged && !l.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
-      <div className="w-24 text-[13px] text-muted">Labor, hours<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>
+      {isMeasured(l) && isArea(unitOf(l)) && <div className="w-44 text-[13px] text-muted">Size, feet<div className="mt-1"><SizeFields line={l} onChange={(p) => store.updateLine(l.id, p)} className="h-9 text-sm text-ink" /></div></div>}
+      <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? `Cost per ${unitOf(l)}` : 'Your cost'}<NumberField id={'cost-' + l.id} label="Your cost" prefix="$" max={LIMITS.cost} invalid={flagged && !l.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
+      <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? 'Total hours' : 'Labor, hours'}<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>
       {!l.labor && <NoLabor line={l} store={store} />}
       <button type="button" onClick={() => store.removeLine(l)} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium text-error hover:bg-error-bg"><Trash2 size={15} aria-hidden />Remove</button>
     </div>

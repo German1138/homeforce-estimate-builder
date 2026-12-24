@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Presentation, Send, Star, Trash2, X } from 'lucide-react'
-import { changes, diffLabel, isCustom, lacksLabor, LIMITS, lineMargin, money, optionsLabel, totals, unsolvedLines, type Line } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, optionsLabel, totals, unitOf, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NameInput, NumberField, OptionPicker, Stepper } from './ui'
+import { Button, cx, Delta, EASE, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, UnitSelect } from './ui'
 import type { Store } from './store'
 
 type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean; toCost?: boolean } | null
@@ -148,10 +148,10 @@ function PhoneRow({ line: l, label, isNew, costs, fresh, flagged, onOpen, onRemo
       <button type="button" onPointerDown={(ev) => { swiped.current = false; swipe.start(ev) }} onClick={() => { if (!swiped.current) onOpen() }} className="flex min-h-16 touch-pan-y select-none min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
-          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 1 && `${l.qty} × ${money(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}</span>
-          {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${money(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
+          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 0 && (l.qty !== 1 || isMeasured(l)) && `${l.qty.toLocaleString('en-US')} ${isMeasured(l) ? unitOf(l) + ' ' : ''}× ${cash(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}{isMeasured(l) && !l.qty && <span className="font-medium text-error"> · No measurement</span>}</span>
+          {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
         </span>
-        <span className="font-medium tabular-nums">{money(l.price * l.qty)}</span>
+        <span className="font-medium tabular-nums">{cash(l.price * l.qty)}</span>
         <ChevronRight size={18} className="-mr-1 shrink-0 text-muted" aria-hidden />
       </button>
       </div>
@@ -188,13 +188,15 @@ function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; sto
         <OptionPicker big label="Options that include this item" options={options} value={l.tiers} onChange={(tiers) => set({ tiers })} invalid={!l.tiers.length} />
         {!l.tiers.length && <p role="alert" className="mt-2 text-[15px] font-medium text-error">Choose at least one option, or remove the item.</p>}
       </div>}
-      <div className="flex items-center justify-between"><span>Quantity</span><Stepper big label="Quantity" value={l.qty} onChange={(qty) => set({ qty })} /></div>
-      <div className="flex items-center justify-between gap-3"><span>Price<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
+      <div className="flex items-center justify-between gap-3"><span>Unit</span><UnitSelect line={l} onChange={set} className="h-12 w-36 px-2 text-base" /></div>
+      {isArea(unitOf(l)) && <div className="flex items-center justify-between gap-3"><span>Size<span className="block text-sm text-muted">In feet</span></span><SizeFields line={l} onChange={set} className="h-12 w-24" /></div>}
+      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? <>Measurement<span className="block text-sm text-muted">Total {unitOf(l)}</span></> : 'Quantity'}</span><Quantity big line={l} onChange={set} invalid={!l.qty} /></div>
+      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? `Price per ${unitOf(l)}` : 'Price'}<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
       {/* A cost review shows the costs in this sheet only, not in the list behind it. */}
       {costs || toCost ? <>
-        <div className="flex items-center justify-between gap-3"><span>Cost<span className="block text-sm tabular-nums text-muted">What you pay{l.cost > 0 && ` · ${lineMargin(l).toFixed(1)}% margin`}</span></span><NumberField id="sheet-cost" label="Cost" prefix="$" max={LIMITS.cost} invalid={toCost && !l.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
+        <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? `Cost per ${unitOf(l)}` : 'Cost'}<span className="block text-sm tabular-nums text-muted">What you pay{l.cost > 0 && ` · ${lineMargin(l).toFixed(1)}% margin`}</span></span><NumberField id="sheet-cost" label="Cost" prefix="$" max={LIMITS.cost} invalid={toCost && !l.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
         <div>
-          <div className="flex items-center justify-between gap-3"><span>Labor, hours</span><NumberField label="Labor hours" max={LIMITS.labor} invalid={lacksLabor(l)} value={l.labor || null} onChange={(labor) => set({ labor })} className="h-12 w-36" /></div>
+          <div className="flex items-center justify-between gap-3"><span>Labor, hours{isMeasured(l) && <span className="block text-sm text-muted">For the whole job</span>}</span><NumberField label="Labor hours" max={LIMITS.labor} invalid={lacksLabor(l)} value={l.labor || null} onChange={(labor) => set({ labor })} className="h-12 w-36" /></div>
           {!l.labor && <NoLabor line={l} store={store} />}
         </div>
       </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor<span className="ml-auto text-sm text-warn">{[!l.cost && 'No cost', lacksLabor(l) && 'No labor'].filter(Boolean).join(' · ')}</span></button>}
@@ -221,7 +223,7 @@ function Sheet({ title, onClose, footer, children }: { title: string; onClose: (
     <div className="absolute inset-0 z-30 flex flex-col justify-end" onKeyDown={(e) => {
       if (e.key === 'Escape') onClose()
       if (e.key !== 'Tab') return
-      const f = [...box.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea')]
+      const f = [...box.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input,select,textarea')]
       const first = f[0], last = f[f.length - 1]
       if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus() }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }

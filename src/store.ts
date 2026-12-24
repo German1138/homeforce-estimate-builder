@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { INITIAL, issues, MAX_OPTIONS, ME, optionsLabel, stamp, type CatalogItem, type Estimate, type Line } from './estimate'
+import { INITIAL, isMeasured, issues, MAX_OPTIONS, ME, optionsLabel, stamp, type CatalogItem, type Estimate, type Line } from './estimate'
 
 type Hot = { data?: { v2?: Estimate }; snapshot?: (f: () => unknown) => void }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot
@@ -70,7 +70,7 @@ export function useEstimate() {
       return { ...e, lines: e.lines.map((l) => (l.tiers.includes(option) ? byId.get(next.shift()!) ?? l : l)) }
     }),
     addLine: (item: CatalogItem, tiers: string[]) => {
-      set((e) => ({ ...e, lines: [...e.lines, { ...item, qty: 1, tiers }] }))
+      set((e) => ({ ...e, lines: [...e.lines, { ...item, qty: isMeasured(item) ? 0 : 1, tiers }] }))
       setJustAdded(item.id)
       say(`${item.name} added${estimate.options.length > 1 ? ' to ' + (tiers.length === estimate.options.length ? 'all options' : optionsLabel(estimate, tiers)) : ''}`,
         (e) => ({ ...e, lines: e.lines.filter((l) => l.id !== item.id) }))

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { Check, Minus, Plus } from 'lucide-react'
-import { LIMITS, money, type Option } from './estimate'
+import { areaOf, COUNTED, isArea, isMeasured, LIMITS, MEASURED, money, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
 
 export const EASE = [0.16, 1, 0.3, 1] as const
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -83,7 +83,7 @@ export function NameInput({ value, onChange, className }: { value: string; onCha
 }
 
 /** Money and hours. Stops at max and says so, and keeps at most two decimals. */
-export function NumberField({ id, value, onChange, label, prefix, max, className, invalid }: { id?: string; value: number | null; onChange: (n: number) => void; label: string; prefix?: string; max: number; className?: string; invalid?: boolean }) {
+export function NumberField({ id, value, onChange, label, prefix, max, className, invalid, placeholder = 'None' }: { id?: string; value: number | null; onChange: (n: number) => void; label: string; prefix?: string; max: number; className?: string; invalid?: boolean; placeholder?: string }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [over, setOver] = useState(false)
   return (
@@ -92,7 +92,7 @@ export function NumberField({ id, value, onChange, label, prefix, max, className
         over || invalid ? 'border-error focus-within:outline-error' : 'border-line hover:border-line-strong focus-within:border-brand-text focus-within:outline-brand-text', className)}>
         {prefix && <span className="shrink-0 whitespace-nowrap text-muted" aria-hidden>{prefix}</span>}
         <input id={id} aria-label={label} inputMode="decimal" className="w-full min-w-0 bg-transparent text-right tabular-nums outline-none placeholder:text-muted"
-          value={draft ?? value?.toLocaleString('en-US') ?? ''} placeholder="None"
+          value={draft ?? value?.toLocaleString('en-US', { minimumFractionDigits: prefix && value % 1 ? 2 : 0 }) ?? ''} placeholder={placeholder}
           onFocus={(e) => { setDraft(value === null ? '' : String(value)); const el = e.target; requestAnimationFrame(() => el.select()) }}
           onChange={(e) => {
             let s = e.target.value.replace(/[^0-9.]/g, '').replace(/^([^.]*\.[^.]{0,2}).*$/, '$1')
@@ -119,6 +119,47 @@ export function Stepper({ value, onChange, label, big }: { value: number; onChan
       <button type="button" className={b} aria-label="Increase quantity" disabled={value >= LIMITS.qty} onClick={() => onChange(value + 1)}><Plus size={big ? 20 : 14} aria-hidden /></button>
     </div>
   )
+}
+
+/** A choice between a few modes. */
+export function Segmented<T extends string>({ options, value, onChange, label, big }: { options: { id: T; name: string }[]; value: T; onChange: (v: T) => void; label: string; big?: boolean }) {
+  return (
+    <div role="group" aria-label={label} className={cx('flex rounded-lg bg-line p-0.5', big && 'w-full')}>
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={cx('rounded-md px-3 font-medium', big ? 'h-11 flex-1 text-base' : 'h-8 text-[13px]', value === o.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{o.name}</button>
+      ))}
+    </div>
+  )
+}
+
+export function UnitSelect({ line, onChange, className }: { line: Line; onChange: (p: Partial<Line>) => void; className: string }) {
+  const group = (label: string, units: readonly Unit[]) => <optgroup label={label}>{units.map((u) => <option key={u}>{u}</option>)}</optgroup>
+  return (
+    <select aria-label={`Unit of ${line.name}`} value={unitOf(line)} onChange={(e) => onChange(withUnit(line, e.target.value as Unit))}
+      className={cx('rounded-lg border border-line bg-surface text-ink hover:border-line-strong', className)}>
+      {group('Counted', COUNTED)}{group('Measured', MEASURED)}
+    </select>
+  )
+}
+
+/** How many, or how much. A size typed by hand replaces the one worked out from length and width. */
+export function Quantity({ id, line, onChange, big, invalid }: { id?: string; line: Line; onChange: (p: Partial<Line>) => void; big?: boolean; invalid?: boolean }) {
+  if (!isMeasured(line)) return <Stepper big={big} label={`Quantity of ${line.name}`} value={line.qty} onChange={(qty) => onChange({ qty })} />
+  return <NumberField id={id} label={`Measurement of ${line.name}, ${unitOf(line)}`} placeholder="Size" max={LIMITS.measure} invalid={invalid} value={line.qty || null} onChange={(qty) => onChange({ qty, size: undefined })} className={big ? 'h-12 w-36' : 'h-9'} />
+}
+
+/** Length by width, for areas. */
+export function SizeFields({ line, onChange, className }: { line: Line; onChange: (p: Partial<Line>) => void; className: string }) {
+  const unit = unitOf(line)
+  if (!isArea(unit)) return null
+  const size = line.size ?? { length: 0, width: 0 }
+  const set = (p: Partial<typeof size>) => {
+    const next = { ...size, ...p }
+    onChange({ size: next, ...(next.length && next.width ? { qty: areaOf(next, unit) } : {}) })
+  }
+  const field = (key: 'length' | 'width', label: string) => <NumberField label={label} placeholder={label.split(',')[0]} max={LIMITS.side} value={size[key] || null} onChange={(n) => set({ [key]: n })} className={className} />
+  return <div className="flex items-center gap-1.5">{field('length', 'Length, feet')}<span aria-hidden className="text-muted">×</span>{field('width', 'Width, feet')}</div>
 }
 
 export function Button({ children, primary, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; children: ReactNode }) {
