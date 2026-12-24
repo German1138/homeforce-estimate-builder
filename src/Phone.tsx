@@ -194,8 +194,8 @@ function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; sto
         {!l.tiers.length && <p role="alert" className="mt-2 text-[15px] font-medium text-error">Choose at least one option, or remove the item.</p>}
       </div>}
       <div className="flex items-center justify-between gap-3"><span>Unit</span><UnitSelect line={l} onChange={set} className="h-12 w-36 px-2 text-base" /></div>
-      {isArea(unitOf(l)) && <div className="flex items-center justify-between gap-3"><span>Size<span className="block text-sm text-muted">In feet</span></span><SizeFields line={l} onChange={set} className="h-12 w-24" /></div>}
-      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? <>Measurement<span className="block text-sm text-muted">Total {unitOf(l)}</span></> : 'Quantity'}</span><Quantity big line={l} onChange={set} /></div>
+      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? <>Measurement<span className="block text-sm text-muted">Total, in {unitOf(l)}</span></> : 'Quantity'}</span><Quantity big line={l} onChange={set} /></div>
+      {isArea(unitOf(l)) && <div className="flex items-center justify-between gap-3"><span className="text-muted">Or work it out<span className="block text-sm">In feet</span></span><SizeFields line={l} onChange={set} className="h-12 w-24" /></div>}
       <MissingMeasure line={l} className="-mt-2 text-[15px]" />
       <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? `Price per ${unitOf(l)}` : 'Price'}<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
       {/* A cost review shows the costs in this sheet only, not in the list behind it. */}

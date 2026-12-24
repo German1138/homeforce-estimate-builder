@@ -228,7 +228,7 @@ function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; fl
       <label className="min-w-60 flex-1 text-[13px] text-muted">Description
         <input value={l.desc} maxLength={200} placeholder="What the homeowner reads" onChange={(ev) => store.updateLine(l.id, { desc: ev.target.value })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
       </label>
-      {isMeasured(l) && isArea(unitOf(l)) && <div className="w-44 text-[13px] text-muted">Size, feet<div className="mt-1"><SizeFields line={l} onChange={(p) => store.updateLine(l.id, p)} className="h-9 text-sm text-ink" /></div></div>}
+      {isMeasured(l) && isArea(unitOf(l)) && <div className="w-44 text-[13px] text-muted">Or length × width, feet<div className="mt-1"><SizeFields line={l} onChange={(p) => store.updateLine(l.id, p)} className="h-9 text-sm text-ink" /></div></div>}
       <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? `Cost per ${unitOf(l)}` : 'Your cost'}<NumberField id={'cost-' + l.id} label="Your cost" prefix="$" max={LIMITS.cost} invalid={flagged && !l.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
       <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? 'Total hours' : 'Labor, hours'}<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>
       {!l.labor && <NoLabor line={l} store={store} />}

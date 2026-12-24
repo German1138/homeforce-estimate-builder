@@ -165,12 +165,12 @@ export function UnitSelect({ line, onChange, className }: { line: Line; onChange
 /** How many, or how much. A size typed by hand replaces the one worked out from length and width. */
 export function Quantity({ id, line, onChange, big }: { id?: string; line: Line; onChange: (p: Partial<Line>) => void; big?: boolean }) {
   if (!isMeasured(line)) return <Stepper big={big} label={`Quantity of ${line.name}`} value={line.qty} onChange={(qty) => onChange({ qty })} />
-  return <NumberField id={id} label={`Measurement of ${line.name}, ${unitOf(line)}`} placeholder="Size" max={LIMITS.measure} invalid={lacksMeasure(line)} value={line.qty || null} onChange={(qty) => onChange({ qty, size: undefined })} className={big ? 'h-12 w-36' : 'h-9'} />
+  return <NumberField id={id} label={`Measurement of ${line.name}, ${unitOf(line)}`} placeholder="Total" max={LIMITS.measure} invalid={lacksMeasure(line)} value={line.qty || null} onChange={(qty) => onChange({ qty, size: undefined })} className={big ? 'h-12 w-36' : 'h-9'} />
 }
 
 export function MissingMeasure({ line, className }: { line: Line; className?: string }) {
   if (!lacksMeasure(line)) return null
-  return <p role="alert" className={cx('font-medium text-error', className)}>Add its measurement in {unitOf(line)}. Until then it adds $0 to the total.</p>
+  return <p role="alert" className={cx('font-medium text-error', className)}>Add the total {unitOf(line)}{isArea(unitOf(line)) && ', or its length and width'}. Until then it adds $0.</p>
 }
 
 /** Length by width, for areas. */
