@@ -12,6 +12,7 @@ The contractor builds the options and the homeowner chooses, so this screen is o
 - `src/estimate.ts`: data and pricing math
 - `src/Desktop.tsx`, `src/Phone.tsx`: the two layouts, on one shared state
 - `src/AddItem.tsx`: the add flow
+- `src/Preview.tsx`: the homeowner view
 - `src/index.css`: light and dark tokens, named by role
 
 ## Notes
@@ -19,8 +20,10 @@ The contractor builds the options and the homeowner chooses, so this screen is o
 - The big system had no cost row in the screenshot. Its cost here is derived from the option's profit.
 - Photos are crops of the screenshot. Their names, times and uploaders are sample data.
 - An estimate can have one to four options.
-- The Desktop/Phone switch is only for reviewing. The layout follows the screen width.
-- Present, sending, AI rewrite, plans and navigation are out of scope.
+- The Screen size switch is only for reviewing. The layout follows the screen width.
+- Sending, status changes, sharing photos, pay over time, AI rewrite, plans and navigation are out of scope. Their buttons say so. Images for each option were left out on purpose.
+- Preview shows what the homeowner sees. It never includes costs, margins, labor hours or notes.
+- Measured items are priced per unit, but their labor hours are for the whole job.
 
 ## Deploy
 Static build, no environment variables. `vercel.json` has the settings.
