@@ -42,7 +42,7 @@ export function Phone({ store }: { store: Store }) {
 
   const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} isNew={!!prev && added.includes(l)} costs={costs} flagged={isFlagged(l.id) || lacksMeasure(l)} fresh={store.justAdded === l.id} onOpen={() => open(l.id)} onRemove={() => store.removeLine(l)} />
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
+    <div data-screen className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
       <header className="flex items-center gap-1 px-2 pt-2">
         <button type="button" aria-label="Back to estimates" onClick={() => store.outOfScope('The estimates list')} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted"><ArrowLeft size={21} aria-hidden /></button>
         <div className="min-w-0 flex-1">

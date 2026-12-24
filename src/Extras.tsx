@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Bold, ChevronLeft, ChevronRight, FileText, Italic, List, Share2, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import type { Photo } from './estimate'
 import { Button, cx } from './ui'
@@ -40,39 +41,53 @@ function MessageEditor({ store }: { store: Store }) {
   )
 }
 
-/** One photo at full size. The native dialog keeps focus inside and closes with Escape. */
-function PhotoViewer({ photos, id, onMove, onClose }: { photos: Photo[]; id: string; onMove: (id: string) => void; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null)
-  useEffect(() => { box.current?.showModal() }, [])
+/** One photo at full size. It fills the screen it was opened from, which may be the phone frame and not the whole window. */
+function PhotoViewer({ screen, photos, id, onMove, onClose }: { screen: Element; photos: Photo[]; id: string; onMove: (id: string) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    box.current?.focus({ preventScroll: true })
+    return () => back?.focus?.({ preventScroll: true })
+  }, [])
   const i = photos.findIndex((p) => p.id === id), photo = photos[i]
   const go = (d: number) => { const next = photos[i + d]; if (next) onMove(next.id) }
   if (!photo?.src) return null
   const side = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white disabled:opacity-30'
-  return (
-    <dialog ref={box} aria-label={photo.name} onClose={onClose} onClick={(e) => e.target === e.currentTarget && box.current?.close()}
-      onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }}
-      className="m-auto w-[min(880px,calc(100vw-24px))] overflow-hidden rounded-xl bg-raised p-0 text-ink backdrop:bg-black/75">
-      <div className="relative bg-black">
-        <img src={photo.src} alt={photo.name} className="max-h-[75dvh] w-full object-contain" />
-        {photos.length > 1 && <>
-          <button type="button" aria-label="Previous photo" disabled={i < 1} onClick={() => go(-1)} className={cx(side, 'left-2')}><ChevronLeft size={22} aria-hidden /></button>
-          <button type="button" aria-label="Next photo" disabled={i === photos.length - 1} onClick={() => go(1)} className={cx(side, 'right-2')}><ChevronRight size={22} aria-hidden /></button>
-        </>}
+  return createPortal(
+    <div className="absolute inset-0 z-40 grid place-items-center bg-black/75 p-3" onClick={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose()
+        if (e.key === 'ArrowLeft') go(-1)
+        if (e.key === 'ArrowRight') go(1)
+        if (e.key !== 'Tab') return
+        const f = [...box.current!.querySelectorAll<HTMLElement>('button:not(:disabled)')], first = f[0], last = f[f.length - 1]
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={photo.name} tabIndex={-1} className="flex max-h-full w-full max-w-[880px] flex-col overflow-hidden rounded-xl bg-raised text-ink outline-none">
+        <div className="relative min-h-0 flex-1 bg-black">
+          <img src={photo.src} alt={photo.name} className="max-h-[75dvh] w-full object-contain" />
+          {photos.length > 1 && <>
+            <button type="button" aria-label="Previous photo" disabled={i < 1} onClick={() => go(-1)} className={cx(side, 'left-2')}><ChevronLeft size={22} aria-hidden /></button>
+            <button type="button" aria-label="Next photo" disabled={i === photos.length - 1} onClick={() => go(1)} className={cx(side, 'right-2')}><ChevronRight size={22} aria-hidden /></button>
+          </>}
+        </div>
+        <div className="flex items-center gap-3 py-2 pl-4 pr-2">
+          <div className="min-w-0 flex-1"><p className="truncate font-medium">{photo.name}</p><p className="text-[13px] text-muted">{photo.by} · {photo.at}</p></div>
+          <button type="button" aria-label="Close photo" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><X size={20} aria-hidden /></button>
+        </div>
       </div>
-      <div className="flex items-center gap-3 py-2 pl-4 pr-2">
-        <div className="min-w-0 flex-1"><p className="truncate font-medium">{photo.name}</p><p className="text-[13px] text-muted">{photo.by} · {photo.at}</p></div>
-        <button type="button" aria-label="Close photo" onClick={() => box.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><X size={20} aria-hidden /></button>
-      </div>
-    </dialog>
-  )
+    </div>, screen)
 }
 
 /** The photos of the job. Shared by the builder, which can remove them, and the preview. */
 export function PhotoGrid({ photos, onRemove }: { photos: Photo[]; onRemove?: (p: Photo) => void }) {
   const [open, setOpen] = useState<string | null>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const screen = open && (list.current?.closest('[data-screen]') ?? document.body)
   return (
     <>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-5">
+      <ul ref={list} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-5">
         {photos.map((p) => (
           <li key={p.id} className="min-w-0">
             {p.src ? <button type="button" aria-label={`Enlarge ${p.name}`} onClick={() => setOpen(p.id)} className="block w-full cursor-zoom-in overflow-hidden rounded-lg"><img src={p.src} alt="" className="aspect-[7/6] w-full object-cover" /></button>
@@ -87,7 +102,7 @@ export function PhotoGrid({ photos, onRemove }: { photos: Photo[]; onRemove?: (p
           </li>
         ))}
       </ul>
-      {open && <PhotoViewer photos={photos.filter((p) => p.src)} id={open} onMove={setOpen} onClose={() => setOpen(null)} />}
+      {open && screen && <PhotoViewer screen={screen} photos={photos.filter((p) => p.src)} id={open} onMove={setOpen} onClose={() => setOpen(null)} />}
     </>
   )
 }

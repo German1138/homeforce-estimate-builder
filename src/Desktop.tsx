@@ -48,7 +48,7 @@ export function Desktop({ store }: { store: Store }) {
   }, [store.justAdded])
 
   return (
-    <div className="flex h-full bg-canvas">
+    <div data-screen className="relative flex h-full bg-canvas">
       {/* App navigation is context only: collapsed to icons to give the builder its width back. */}
       <div aria-hidden className="flex w-14 shrink-0 flex-col items-center gap-1 py-3 text-muted">
         {[Home, Inbox, Calendar, Users, FileText, Tag, Wrench, Receipt].map((I, n) => (
