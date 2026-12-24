@@ -208,7 +208,7 @@ function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; sto
       </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor<span className="ml-auto text-sm text-warn">{[!l.cost && 'No cost', lacksLabor(l) && 'No labor'].filter(Boolean).join(' · ')}</span></button>}
       <label className="block">Category
         <span className="block text-sm text-muted">Items in the same category are compared as alternatives</span>
-        <CategoryInput value={l.category} known={categoriesOf(store.estimate)} onChange={(category) => set({ category })} className="mt-1.5 h-12 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted" />
+        <CategoryInput big value={l.category} known={categoriesOf(store.estimate)} onChange={(category) => set({ category })} />
       </label>
       <div className="flex items-center justify-between"><span>Order in the list</span>
         <span className="flex gap-2">

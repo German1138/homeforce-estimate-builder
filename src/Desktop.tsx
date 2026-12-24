@@ -233,7 +233,7 @@ function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; fl
       {!isHourly(l) && <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? 'Total hours' : 'Labor, hours'}<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>}
       {!laborOf(l) && <NoLabor line={l} store={store} />}
       <label className="w-64 text-[13px] text-muted">Category, to compare alternatives
-        <CategoryInput value={l.category} known={categoriesOf(store.estimate)} onChange={(category) => store.updateLine(l.id, { category })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
+        <CategoryInput value={l.category} known={categoriesOf(store.estimate)} onChange={(category) => store.updateLine(l.id, { category })} />
       </label>
       <button type="button" onClick={() => store.removeLine(l)} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium text-error hover:bg-error-bg"><Trash2 size={15} aria-hidden />Remove</button>
     </div>

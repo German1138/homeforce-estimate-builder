@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import { Check, Minus, Plus } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronDown, Minus, Plus, Tag, X } from 'lucide-react'
 import { areaOf, COUNTED, isArea, isMeasured, lacksMeasure, LIMITS, MEASURED, money, STAGE, STAGES, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
 
 export const EASE = [0.16, 1, 0.3, 1] as const
@@ -82,13 +83,72 @@ export function NameInput({ value, onChange, className }: { value: string; onCha
   return <input value={value} maxLength={80} onFocus={() => { before.current = value }} onChange={(e) => onChange(e.target.value)} onBlur={() => !value.trim() && onChange(before.current)} className={className} />
 }
 
-/** Items that share a category are alternatives: they get one row in the preview and read as a replacement. */
-export function CategoryInput({ value, known, onChange, className }: { value?: string; known: string[]; onChange: (category: string) => void; className: string }) {
+/** Items that share a category are alternatives: they get one row in the preview and read as a replacement.
+    Pick one, type a new one or leave it empty. Nothing is saved until it is picked, confirmed or left. */
+export function CategoryInput({ value = '', known, onChange, big }: { value?: string; known: string[]; onChange: (category: string) => void; big?: boolean }) {
   const id = useId()
-  return <>
-    <input value={value ?? ''} list={id} maxLength={40} placeholder="None" onChange={(e) => onChange(e.target.value)} className={className} />
-    <datalist id={id}>{known.map((c) => <option key={c} value={c} />)}</datalist>
-  </>
+  const box = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false)
+  /** What is being typed. null until something is. */
+  const [draft, setDraft] = useState<string | null>(null)
+  const [active, setActive] = useState(-1)
+  const [place, setPlace] = useState<React.CSSProperties>({})
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const text = draft?.trim() ?? ''
+  const found = known.filter((c) => c.toLowerCase().includes(text.toLowerCase()))
+  const options = [
+    ...found.map((c) => ({ key: c, to: c, label: c, icon: same(c, value) ? Check : Tag })),
+    ...(text && !known.some((c) => same(c, text)) ? [{ key: '+', to: text, label: `Create “${text}”`, icon: Plus }] : []),
+    ...(value && !text ? [{ key: '-', to: '', label: 'No category', icon: X }] : []),
+  ]
+  const show = () => { setOpen(true); setActive(-1) }
+  const close = () => { setOpen(false); setDraft(null) }
+  const save = (to: string) => { const next = known.find((c) => same(c, to)) ?? to.trim(); if (next !== value) onChange(next); close() }
+
+  // Drawn over the page, because rows and sheets clip what they contain. Opens upwards when the keyboard or the edge is close.
+  useLayoutEffect(() => {
+    if (!open) return
+    const fit = () => {
+      if (!box.current) return
+      const r = box.current.getBoundingClientRect(), vv = window.visualViewport
+      const top = vv?.offsetTop ?? 0, bottom = top + (vv?.height ?? innerHeight)
+      const below = bottom - r.bottom - 12, above = r.top - top - 12, up = below < 200 && above > below
+      setPlace({ left: r.left, width: r.width, maxHeight: Math.min(264, up ? above : below), ...(up ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }) })
+    }
+    fit()
+    addEventListener('scroll', fit, true)
+    addEventListener('resize', fit)
+    window.visualViewport?.addEventListener('resize', fit)
+    return () => { removeEventListener('scroll', fit, true); removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit) }
+  }, [open])
+  useEffect(() => { if (open && active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' }) }, [active])
+
+  return (
+    <span ref={box} className="relative mt-1 block">
+      <input value={draft ?? value} role="combobox" aria-label="Category" aria-expanded={open} aria-controls={id} aria-autocomplete="list" autoComplete="off" maxLength={40} placeholder="No category"
+        aria-activedescendant={open && options[active] ? `${id}-${active}` : undefined}
+        onFocus={(e) => { show(); e.target.select() }} onClick={() => !open && show()} onBlur={() => (draft === null ? close() : save(draft))}
+        onChange={(e) => { setDraft(e.target.value); setOpen(true); setActive(e.target.value.trim() ? 0 : -1) }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); if (open) setActive((n) => Math.min(n + 1, options.length - 1)); else show() }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setActive((n) => Math.max(n - 1, 0)) }
+          if (e.key === 'Enter' && open) { e.preventDefault(); save(options[active]?.to ?? draft ?? value) }
+          if (e.key === 'Escape' && open) { e.stopPropagation(); close() }
+        }}
+        className={cx('w-full rounded-lg border border-line bg-surface pl-3 pr-9 text-ink placeholder:text-muted hover:border-line-strong', big ? 'h-12 text-base' : 'h-9 text-sm')} />
+      <ChevronDown size={big ? 18 : 15} aria-hidden className={cx('pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted transition-transform duration-150', open && 'rotate-180')} />
+      {open && options.length > 0 && createPortal(
+        <div id={id} role="listbox" aria-label="Categories" style={place} onMouseDown={(e) => e.preventDefault()}
+          className="fixed z-50 overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-ink shadow-[0_12px_32px_-8px_rgb(0_0_0/0.28)]">
+          {options.map((o, i) => (
+            <button key={o.key} id={`${id}-${i}`} type="button" role="option" tabIndex={-1} aria-selected={!!o.to && same(o.to, value)} onClick={() => save(o.to)}
+              className={cx('flex w-full items-center gap-2.5 rounded-lg px-2.5 text-left font-medium hover:bg-sunken', big ? 'min-h-12 text-base' : 'min-h-9 text-sm', i === active && 'bg-sunken', !o.to && 'text-muted')}>
+              <o.icon size={big ? 18 : 15} aria-hidden className={cx('shrink-0', o.icon === Tag || o.icon === X ? 'text-muted' : 'text-brand-text')} /><span className="min-w-0 break-words">{o.label}</span>
+            </button>
+          ))}
+        </div>, document.body)}
+    </span>
+  )
 }
 
 /** Money and hours. Stops at max and says so, and keeps at most two decimals. */
