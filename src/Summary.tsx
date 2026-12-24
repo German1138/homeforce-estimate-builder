@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, Check, Copy, Landmark, Minus, Plus, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Check, Copy, Landmark, Minus, Plus, Sparkles, Star, Trash2, X } from 'lucide-react'
 import { blurbFromItems, comparison, issues, LIMITS, money, shortName, totals, type Line } from './estimate'
 import { cx, Money, NumberField } from './ui'
 import type { Store } from './store'
@@ -48,9 +48,8 @@ export function OptionDiff({ store, className }: { store: Store; className?: str
   if (!c) return null
   const names = (a: Line[]) => a.map(shortName).join(', ')
   const rows = [
-    ...c.swaps.map((s) => ({ key: s.to.id, label: 'Replaces', icon: ArrowLeftRight, tone: 'bg-focus-col text-brand-text', text: <>{shortName(s.from)} <span className="text-muted">with</span> {shortName(s.to)}</> })),
-    c.adds.length > 0 && { key: 'adds', label: 'Adds', icon: Plus, tone: 'bg-good-bg text-good', text: names(c.adds) },
-    c.removes.length > 0 && { key: 'removes', label: 'Removes', icon: Minus, tone: 'bg-error-bg text-error', text: names(c.removes) },
+    c.added.length > 0 && { key: 'adds', label: 'Adds', icon: Plus, tone: 'bg-good-bg text-good', text: names(c.added) },
+    c.removed.length > 0 && { key: 'removes', label: 'Removes', icon: Minus, tone: 'bg-error-bg text-error', text: names(c.removed) },
   ].filter((r) => r !== false)
   return (
     <section aria-label={`${store.option.name} compared with ${c.prev.name}`} className={className}>

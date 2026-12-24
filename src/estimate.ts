@@ -26,8 +26,6 @@ export type CatalogItem = {
   /** Hours of labor, for the whole job on measured items. null or 0 means no labor. */
   labor: number | null
   taxable?: boolean
-  /** Items of the same category stand in for each other, so a change between options reads as a replacement. */
-  category?: string
 }
 /** A line exists once on the estimate and says which options include it. */
 export type Line = CatalogItem & { qty: number; tiers: string[]; noLaborOk?: boolean; size?: Size }
@@ -116,25 +114,10 @@ export function changes(e: Estimate, option: string) {
   }
 }
 
-const categoryKey = (l: CatalogItem) => l.category?.trim().toLowerCase() ?? ''
-export const sameCategory = (a: CatalogItem, b: CatalogItem) => !!categoryKey(a) && categoryKey(a) === categoryKey(b)
-/** Every category in use or in the price book, to pick from while typing. */
-export const categoriesOf = (e: Estimate) => {
-  const all = [...e.lines, ...PRICE_BOOK].filter(categoryKey)
-  return all.filter((l, i) => all.findIndex((x) => sameCategory(x, l)) === i).map((l) => l.category!.trim())
-}
-
-/** The same changes, with same-category items paired up as replacements. */
+/** The same changes, with what they do to the price. */
 export function comparison(e: Estimate, option: string) {
   const { prev, added, removed } = changes(e, option)
-  if (!prev) return null
-  const adds = [...added], removes: Line[] = [], swaps: { from: Line; to: Line }[] = []
-  for (const from of removed) {
-    const i = adds.findIndex((l) => sameCategory(l, from))
-    if (i < 0) removes.push(from)
-    else swaps.push({ from, to: adds.splice(i, 1)[0] })
-  }
-  return { prev, adds, removes, swaps, price: Math.round(totals(e, option).total) - Math.round(totals(e, prev.id).total) }
+  return prev ? { prev, added, removed, price: Math.round(totals(e, option).total) - Math.round(totals(e, prev.id).total) } : null
 }
 
 /** "+3, −1 vs Good": what changes from the option before it. */
@@ -222,9 +205,9 @@ export const INITIAL: Estimate = {
     { id: 'a2', what: 'Job #17067 created', by: 'Dale Hendricks', at: 'Dec 5, 11:15 PM' },
   ],
   lines: [
-    { id: 'sys-good', name: 'Carrier Comfort 14 SEER2 AC + 80% Furnace — 3 Ton', desc: 'Single-stage comfort, 10-year parts and 1-year labor.', price: 10950, cost: 5296.3, labor: 10, taxable: true, category: 'HVAC system', qty: 1, tiers: ['good'] },
-    { id: 'sys-better', name: 'Carrier Performance 16 SEER2 AC + 96% Two-Stage Furnace — 3 Ton', desc: 'Two-stage comfort, quieter operation, 10-year parts and 2-year labor.', price: 13950, cost: 6692.6, labor: 12, taxable: true, category: 'HVAC system', qty: 1, tiers: ['better'] },
-    { id: 'sys-best', name: 'Carrier Infinity 20 SEER2 AC + 98% Variable Furnace — 3 Ton', desc: 'Variable-speed comfort, 10-year parts and labor.', price: 19640, cost: 10136.6, labor: 14, taxable: true, category: 'HVAC system', qty: 1, tiers: ['best'] },
+    { id: 'sys-good', name: 'Carrier Comfort 14 SEER2 AC + 80% Furnace — 3 Ton', desc: 'Single-stage comfort, 10-year parts and 1-year labor.', price: 10950, cost: 5296.3, labor: 10, taxable: true, qty: 1, tiers: ['good'] },
+    { id: 'sys-better', name: 'Carrier Performance 16 SEER2 AC + 96% Two-Stage Furnace — 3 Ton', desc: 'Two-stage comfort, quieter operation, 10-year parts and 2-year labor.', price: 13950, cost: 6692.6, labor: 12, taxable: true, qty: 1, tiers: ['better'] },
+    { id: 'sys-best', name: 'Carrier Infinity 20 SEER2 AC + 98% Variable Furnace — 3 Ton', desc: 'Variable-speed comfort, 10-year parts and labor.', price: 19640, cost: 10136.6, labor: 14, taxable: true, qty: 1, tiers: ['best'] },
     { id: 'uv', name: 'UV Air Purifier Installation', desc: 'Germicidal UV lamp in the air handler keeps mold and bacteria off the coil.', price: 649, cost: 188.7, labor: 1, qty: 1, tiers: all },
     { id: 'surge', name: 'Surge Protector (condenser)', desc: '', price: 349, cost: 55, labor: null, qty: 1, tiers: all },
     { id: 'thermo', name: 'Install Smart Thermostat (ecobee Premium)', desc: 'ecobee Premium with room sensor, installed and configured.', price: 549, cost: 302.7, labor: 1, qty: 1, tiers: ['better', 'best'] },
@@ -240,9 +223,9 @@ export const PRICE_BOOK: CatalogItem[] = [
   { id: 'pad', name: 'Condenser Pad Replacement', desc: 'Level composite pad, set and secured.', price: 175, cost: 61, labor: 0.5 },
   { id: 'lineset', name: 'Refrigerant Line Set, up to 30 ft', desc: 'New insulated copper line set.', price: 785, cost: 318, labor: 3 },
   { id: 'wire', name: 'Thermostat Wire Run', desc: 'New 8-conductor wire to the air handler.', price: 195, cost: 68, labor: 1 },
-  { id: 'attic', name: 'Attic Insulation Top-Up', desc: 'Blown-in insulation to R-49.', price: 1480, cost: 690, labor: 6, category: 'Attic insulation' },
+  { id: 'attic', name: 'Attic Insulation Top-Up', desc: 'Blown-in insulation to R-49.', price: 1480, cost: 690, labor: 6 },
   { id: 'wrap', name: 'Duct Insulation Wrap', desc: 'R-8 foil-faced wrap on exposed ducts.', price: 4.5, cost: 1.6, labor: null, unit: 'sq ft' },
-  { id: 'blown', name: 'Blown-In Attic Insulation, R-49', desc: 'Priced by attic floor area.', price: 2.35, cost: 1.05, labor: null, unit: 'sq ft', category: 'Attic insulation' },
+  { id: 'blown', name: 'Blown-In Attic Insulation, R-49', desc: 'Priced by attic floor area.', price: 2.35, cost: 1.05, labor: null, unit: 'sq ft' },
   { id: 'flex', name: 'Flexible Duct Run', desc: 'New insulated flex duct, hung and sealed.', price: 18, cost: 7.25, labor: null, unit: 'lin ft' },
   { id: 'cover', name: 'Line Set Cover', desc: 'UV-rated channel over the exposed line set.', price: 14, cost: 4.8, labor: null, unit: 'lin ft' },
   { id: 'drain', name: 'Drain Pan with Float Switch', desc: 'Secondary pan with shutoff.', price: 245, cost: 82, labor: 1 },

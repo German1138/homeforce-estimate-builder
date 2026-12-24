@@ -1,5 +1,5 @@
 import { Check, Star } from 'lucide-react'
-import { cash, comparison, isMeasured, issues, money, sameCategory, shortName, totals, unitOf, type Estimate, type Line, type Option } from './estimate'
+import { cash, comparison, isMeasured, issues, money, totals, unitOf, type Estimate, type Line, type Option } from './estimate'
 import { PhotoGrid } from './Extras'
 import { Button, cx } from './ui'
 import type { Store } from './store'
@@ -60,21 +60,8 @@ function OptionCard({ store, option: o }: { store: Store; option: Option }) {
 
 type CompareRow = { key: string; name: string; desc: string; cells: (string | boolean)[] }
 const amount = (l: Line) => (l.qty > 0 && (isMeasured(l) || l.qty > 1) ? ` · ${l.qty.toLocaleString('en-US')}${unitOf(l) === 'each' ? '' : ` ${unitOf(l)}${isMeasured(l) ? '' : 's'}`}` : '')
-/** One row per item. Items of one category share a row under its name, so alternatives read as one choice.
-    Only when every option has one: a missing or misspelled category must never look like a missing item. */
-function compareRows(e: Estimate): CompareRow[] {
-  const used = e.lines.filter((l) => l.tiers.length)
-  const rows: CompareRow[] = []
-  for (const l of used) {
-    const kin = used.filter((x) => sameCategory(x, l))
-    if (kin.length > 1 && e.options.every((o) => kin.some((x) => x.tiers.includes(o.id)))) {
-      if (kin[0] === l) rows.push({ key: l.id, name: l.category!.trim(), desc: '', cells: e.options.map((o) => kin.filter((x) => x.tiers.includes(o.id)).map((x) => shortName(x) + amount(x)).join(' and ')) })
-      continue
-    }
-    rows.push({ key: l.id, name: l.name + amount(l), desc: l.desc, cells: e.options.map((o) => l.tiers.includes(o.id)) })
-  }
-  return rows
-}
+/** One row per item, always: nothing is grouped, so nothing can seem to be missing. */
+const compareRows = (e: Estimate): CompareRow[] => e.lines.filter((l) => l.tiers.length).map((l) => ({ key: l.id, name: l.name + amount(l), desc: l.desc, cells: e.options.map((o) => l.tiers.includes(o.id)) }))
 
 /** What sets the options apart comes first. What they share goes last. */
 function Compare({ store }: { store: Store }) {
