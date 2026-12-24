@@ -74,6 +74,8 @@ export function withUnit(l: Line, unit: Unit): Partial<Line> {
   if (!isArea(unit)) return { unit, size: undefined }
   return { unit, qty: l.size?.length && l.size.width ? areaOf(l.size, unit) : l.qty }
 }
+/** Priced by size, with no size yet: it adds nothing to the total. */
+export const lacksMeasure = (l: Line) => isMeasured(l) && !l.qty
 export const lacksLabor = (l: Line) => !l.labor && !l.noLaborOk
 
 export function totals(e: Estimate, option: string) {
@@ -161,7 +163,7 @@ export function issues(e: Estimate): Issue[] {
     if (!e.lines.some((l) => l.tiers.includes(o.id))) out.push({ key: 'empty-' + o.id, blocking: true, text: `${o.name} has no items`, lines: [], option: o.id })
   add('option', true, e.lines.filter((l) => !l.tiers.length), 'isn’t in any option', 'aren’t in any option')
   add('price', true, e.lines.filter((l) => !l.price), 'has no price', 'have no price')
-  add('measure', true, e.lines.filter((l) => isMeasured(l) && !l.qty), 'has no measurement', 'have no measurement')
+  add('measure', true, e.lines.filter(lacksMeasure), 'has no measurement', 'have no measurement')
   add('cost', false, e.lines.filter((l) => !l.cost && l.tiers.length), 'has no cost', 'have no cost')
   add('labor', false, e.lines.filter((l) => lacksLabor(l) && l.tiers.length), 'has no labor', 'have no labor')
   return out

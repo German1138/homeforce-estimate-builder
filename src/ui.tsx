@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { Check, Minus, Plus } from 'lucide-react'
-import { areaOf, COUNTED, isArea, isMeasured, LIMITS, MEASURED, money, STAGE, STAGES, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
+import { areaOf, COUNTED, isArea, isMeasured, lacksMeasure, LIMITS, MEASURED, money, STAGE, STAGES, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
 
 export const EASE = [0.16, 1, 0.3, 1] as const
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -163,9 +163,14 @@ export function UnitSelect({ line, onChange, className }: { line: Line; onChange
 }
 
 /** How many, or how much. A size typed by hand replaces the one worked out from length and width. */
-export function Quantity({ id, line, onChange, big, invalid }: { id?: string; line: Line; onChange: (p: Partial<Line>) => void; big?: boolean; invalid?: boolean }) {
+export function Quantity({ id, line, onChange, big }: { id?: string; line: Line; onChange: (p: Partial<Line>) => void; big?: boolean }) {
   if (!isMeasured(line)) return <Stepper big={big} label={`Quantity of ${line.name}`} value={line.qty} onChange={(qty) => onChange({ qty })} />
-  return <NumberField id={id} label={`Measurement of ${line.name}, ${unitOf(line)}`} placeholder="Size" max={LIMITS.measure} invalid={invalid} value={line.qty || null} onChange={(qty) => onChange({ qty, size: undefined })} className={big ? 'h-12 w-36' : 'h-9'} />
+  return <NumberField id={id} label={`Measurement of ${line.name}, ${unitOf(line)}`} placeholder="Size" max={LIMITS.measure} invalid={lacksMeasure(line)} value={line.qty || null} onChange={(qty) => onChange({ qty, size: undefined })} className={big ? 'h-12 w-36' : 'h-9'} />
+}
+
+export function MissingMeasure({ line, className }: { line: Line; className?: string }) {
+  if (!lacksMeasure(line)) return null
+  return <p role="alert" className={cx('font-medium text-error', className)}>Add its measurement in {unitOf(line)}. Until then it adds $0 to the total.</p>
 }
 
 /** Length by width, for areas. */

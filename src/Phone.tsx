@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Send, Star, Trash2, X } from 'lucide-react'
-import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, optionsLabel, totals, unitOf, unsolvedLines, type Line } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, lacksMeasure, LIMITS, lineMargin, optionsLabel, totals, unitOf, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
 import { Preview } from './Preview'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, Stages, UnitSelect } from './ui'
+import { Button, cx, Delta, EASE, MissingMeasure, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, Stages, UnitSelect } from './ui'
 import type { Store } from './store'
 
 type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean; toCost?: boolean } | null
@@ -40,7 +40,7 @@ export function Phone({ store }: { store: Store }) {
     return () => clearTimeout(k)
   }, [flagged.k])
 
-  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} isNew={!!prev && added.includes(l)} costs={costs} flagged={isFlagged(l.id)} fresh={store.justAdded === l.id} onOpen={() => open(l.id)} onRemove={() => store.removeLine(l)} />
+  const row = (l: Line) => <PhoneRow key={l.id} line={l} label={optionsLabel(e, l.tiers)} isNew={!!prev && added.includes(l)} costs={costs} flagged={isFlagged(l.id) || lacksMeasure(l)} fresh={store.justAdded === l.id} onOpen={() => open(l.id)} onRemove={() => store.removeLine(l)} />
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-surface text-[15px]">
       <header className="flex items-center gap-1 px-2 pt-2">
@@ -102,11 +102,11 @@ export function Phone({ store }: { store: Store }) {
 
       <AnimatePresence>
         {sheet && (sheet.kind !== 'line' || editing) && (
-          <Sheet key={sheet.kind} title={{ add: 'Add item', total: `${option.name} total`, check: 'Not sent yet', line: editing?.name ?? '' }[sheet.kind]} onClose={() => setSheet(null)}
+          <Sheet key={sheet.kind} title={{ add: 'Add item', total: `${option.name} total`, check: 'Not sent yet', line: editing?.name ?? '' }[sheet.kind]} onClose={() => { store.warnIfUnmeasured(editing); setSheet(null) }}
             footer={editing && sheet.kind === 'line' && <div className="flex gap-2">
               <button type="button" aria-label="Remove from estimate" onClick={() => { setSheet(null); store.removeLine(editing) }} className="flex h-13 items-center gap-1.5 rounded-lg px-2 text-base font-medium text-error hover:bg-error-bg"><Trash2 size={18} className="max-[359px]:hidden" aria-hidden />Remove</button>
-              {sheet.added && <Button className="h-13 px-3 text-base" onClick={() => setSheet({ kind: 'add' })}>Add another</Button>}
-              <Button primary className="h-13 flex-1 text-base" onClick={() => setSheet(null)}>Done</Button>
+              {sheet.added && <Button className="h-13 px-3 text-base" onClick={() => { store.warnIfUnmeasured(editing); setSheet({ kind: 'add' }) }}>Add another</Button>}
+              <Button primary className="h-13 flex-1 text-base" onClick={() => { store.warnIfUnmeasured(editing); setSheet(null) }}>Done</Button>
             </div>}>
             {sheet.kind === 'add' && <AddSheetBody store={store} onDone={(id) => { setSheet({ kind: 'line', id, added: !isCustom(id) }); if (!store.target.includes(option.id)) store.setCurrent(store.target[0]) }} />}
             {sheet.kind === 'total' && <Breakdown big store={store} costs={costs} />}
@@ -153,7 +153,7 @@ function PhoneRow({ line: l, label, isNew, costs, fresh, flagged, onOpen, onRemo
       <button type="button" onPointerDown={(ev) => { swiped.current = false; swipe.start(ev) }} onClick={() => { if (!swiped.current) onOpen() }} className="flex min-h-16 touch-pan-y select-none min-w-0 flex-1 items-center gap-3 py-2.5 pr-4 text-left active:bg-sunken">
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
-          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 0 && (l.qty !== 1 || isMeasured(l)) && `${l.qty.toLocaleString('en-US')} ${isMeasured(l) ? unitOf(l) + ' ' : ''}× ${cash(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}{isMeasured(l) && !l.qty && <span className="font-medium text-error"> · No measurement</span>}</span>
+          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 0 && (l.qty !== 1 || isMeasured(l)) && `${l.qty.toLocaleString('en-US')} ${isMeasured(l) ? unitOf(l) + ' ' : ''}× ${cash(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}{lacksMeasure(l) && <span className="font-medium text-error"> · No measurement</span>}</span>
           {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
         </span>
         <span className="font-medium tabular-nums">{cash(l.price * l.qty)}</span>
@@ -195,7 +195,8 @@ function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; sto
       </div>}
       <div className="flex items-center justify-between gap-3"><span>Unit</span><UnitSelect line={l} onChange={set} className="h-12 w-36 px-2 text-base" /></div>
       {isArea(unitOf(l)) && <div className="flex items-center justify-between gap-3"><span>Size<span className="block text-sm text-muted">In feet</span></span><SizeFields line={l} onChange={set} className="h-12 w-24" /></div>}
-      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? <>Measurement<span className="block text-sm text-muted">Total {unitOf(l)}</span></> : 'Quantity'}</span><Quantity big line={l} onChange={set} invalid={!l.qty} /></div>
+      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? <>Measurement<span className="block text-sm text-muted">Total {unitOf(l)}</span></> : 'Quantity'}</span><Quantity big line={l} onChange={set} /></div>
+      <MissingMeasure line={l} className="-mt-2 text-[15px]" />
       <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? `Price per ${unitOf(l)}` : 'Price'}<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
       {/* A cost review shows the costs in this sheet only, not in the list behind it. */}
       {costs || toCost ? <>

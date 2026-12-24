@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
-import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line, type Option } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, lacksMeasure, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line, type Option } from './estimate'
 import { AddBar } from './AddItem'
 import { Preview } from './Preview'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, MODES, NameInput, NumberField, Quantity, Segmented, SizeFields, Stages, Tick, UnitSelect } from './ui'
+import { Button, cx, Delta, EASE, MissingMeasure, Money, MODES, NameInput, NumberField, Quantity, Segmented, SizeFields, Stages, Tick, UnitSelect } from './ui'
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
@@ -29,7 +29,7 @@ export function Desktop({ store }: { store: Store }) {
       document.getElementById('line-' + id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       const l = e.lines.find((x) => x.id === id)
       const asked = ['price', 'measure', 'cost', 'labor'].find((f) => f === flagged.key)
-      const field = asked ?? (!l?.price ? 'price' : isMeasured(l) && !l.qty ? 'measure' : !l.cost ? 'cost' : lacksLabor(l) ? 'labor' : null)
+      const field = asked ?? (!l?.price ? 'price' : lacksMeasure(l) ? 'measure' : !l.cost ? 'cost' : lacksLabor(l) ? 'labor' : null)
       if (field) document.getElementById(field + '-' + id)?.focus({ preventScroll: true })
     }, 260)
     return () => clearTimeout(t)
@@ -113,7 +113,7 @@ export function Desktop({ store }: { store: Store }) {
               <AnimatePresence initial={false}>
                 {e.lines.map((l) => (
                   <Row key={l.id} line={l} store={store} costs={costs} newIn={prev && added.includes(l) ? option.name : undefined} fresh={store.justAdded === l.id} flagged={isFlagged(l.id)}
-                    open={openId === l.id} onToggle={() => setOpenId(openId === l.id ? null : l.id)} />
+                    open={openId === l.id} onToggle={() => { store.warnIfUnmeasured(e.lines.find((x) => x.id === openId)); setOpenId(openId === l.id ? null : l.id) }} />
                 ))}
               </AnimatePresence>
             </Reorder.Group>
@@ -171,7 +171,7 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
       initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} transition={{ duration: 0.32, ease: EASE }}
       onAnimationComplete={reveal}
-      className={cx('relative scroll-mb-6 overflow-hidden border-b border-line transition-colors duration-200', flagged ? 'bg-warn-bg' : 'bg-surface')}>
+      className={cx('relative scroll-mb-6 overflow-hidden border-b border-line transition-colors duration-200', flagged || (lacksMeasure(l) && !open) ? 'bg-warn-bg' : 'bg-surface')}>
       {flash && <motion.span aria-hidden className="pointer-events-none absolute inset-0 bg-flash" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 1.4, delay: 0.35, ease: 'easeOut' }} />}
       <div style={columns(options.length)} className={cx(GRID, 'relative')}>
         <button type="button" aria-label={`Move ${l.name}. Use the up and down arrow keys.`} onPointerDown={(ev) => drag.start(ev)}
@@ -186,13 +186,13 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
             {newIn && <NewBadge>{`New in ${newIn}`}</NewBadge>}
             {!l.tiers.length && <span className="font-medium text-error">Not in any option · </span>}
             {!l.price && <span className="font-medium text-error">No price · </span>}
-            {isMeasured(l) && !l.qty && <span className="font-medium text-error">No measurement · </span>}
+            {lacksMeasure(l) && <span className="font-medium text-error">No measurement · </span>}
             {l.qty !== 1 && l.qty * l.price > 0 && <span className="text-ink">{cash(l.qty * l.price)} total · </span>}
             {costs ? <>{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
               : l.desc || 'No description'}
           </span>
         </button>
-        <div className="self-center"><Quantity id={'measure-' + l.id} line={l} invalid={flagged && !l.qty} onChange={(p) => store.updateLine(l.id, p)} /></div>
+        <div className="self-center"><Quantity id={'measure-' + l.id} line={l} onChange={(p) => store.updateLine(l.id, p)} /></div>
         <div className="self-center px-1"><UnitSelect line={l} onChange={(p) => store.updateLine(l.id, p)} className="h-9 w-full appearance-none px-1.5 text-[13px]" /></div>
         <div className="self-center pr-2"><NumberField id={'price-' + l.id} label={`Price of ${l.name}`} prefix="$" max={LIMITS.price} invalid={flagged && !l.price} value={l.price} onChange={(price) => store.updateLine(l.id, { price })} className="h-9" /></div>
         {options.length === 1 ? <span className="self-center text-center font-medium tabular-nums">{cash(l.price * l.qty)}</span> : options.map((o, n) => {
@@ -221,6 +221,7 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
 function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; flagged: boolean }) {
   return (
     <div className="flex flex-wrap items-end gap-3 pb-8 pl-7 pr-2 pt-1">
+      <MissingMeasure line={l} className="w-full" />
       <label className="min-w-44 flex-1 text-[13px] text-muted">Name
         <NameInput value={l.name} onChange={(name) => store.updateLine(l.id, { name })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:border-line-strong" />
       </label>

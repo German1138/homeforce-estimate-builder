@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { INITIAL, isMeasured, issues, MAX_OPTIONS, ME, optionsLabel, stamp, type CatalogItem, type Estimate, type Line, type Option } from './estimate'
+import { INITIAL, isMeasured, issues, lacksMeasure, MAX_OPTIONS, ME, optionsLabel, stamp, type CatalogItem, type Estimate, type Line, type Option } from './estimate'
 
 type Hot = { data?: { v2?: Estimate }; snapshot?: (f: () => unknown) => void }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot
@@ -78,6 +78,8 @@ export function useEstimate() {
       say(`${item.name} added${estimate.options.length > 1 ? ' to ' + (tiers.length === estimate.options.length ? 'all options' : optionsLabel(estimate, tiers)) : ''}`,
         (e) => ({ ...e, lines: e.lines.filter((l) => l.id !== item.id) }))
     },
+    /** Called when a line's details close, so a missing size doesn't go by unseen. */
+    warnIfUnmeasured: (l?: Line) => { if (l && lacksMeasure(l)) say(`${l.name} has no measurement yet, so it adds $0`) },
     removeLine: (l: Line) => {
       const at = estimate.lines.findIndex((x) => x.id === l.id)
       setJustAdded(null)
