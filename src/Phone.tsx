@@ -156,7 +156,7 @@ function PhoneRow({ line: l, label, isNew, costs, fresh, flagged, onOpen, onRemo
           <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 0 && (l.qty !== 1 || isMeasured(l)) && `${l.qty.toLocaleString('en-US')} ${isMeasured(l) ? unitOf(l) + ' ' : ''}× ${cash(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}{lacksMeasure(l) && <span className="font-medium text-error"> · No measurement</span>}</span>
           {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
         </span>
-        <span className="font-medium tabular-nums">{cash(l.price * l.qty)}</span>
+        <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{cash(l.price * l.qty)}</span>
         <ChevronRight size={18} className="-mr-1 shrink-0 text-muted" aria-hidden />
       </button>
       </div>

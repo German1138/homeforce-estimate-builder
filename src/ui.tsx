@@ -115,7 +115,7 @@ export function Stepper({ value, onChange, label, big }: { value: number; onChan
   return (
     <div role="group" aria-label={label} className="flex items-center justify-center">
       <button type="button" className={b} aria-label="Decrease quantity" disabled={value <= 1} onClick={() => onChange(value - 1)}><Minus size={big ? 20 : 14} aria-hidden /></button>
-      <span className={cx('text-center tabular-nums', big ? 'w-10 text-lg font-semibold' : 'w-6')}>{value}</span>
+      <span className={cx('whitespace-nowrap text-center tabular-nums', big ? 'min-w-10 text-lg font-semibold' : 'min-w-6')}>{value}</span>
       <button type="button" className={b} aria-label="Increase quantity" disabled={value >= LIMITS.qty} onClick={() => onChange(value + 1)}><Plus size={big ? 20 : 14} aria-hidden /></button>
     </div>
   )

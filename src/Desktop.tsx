@@ -10,7 +10,7 @@ import { Button, cx, Delta, EASE, MissingMeasure, Money, MODES, NameInput, Numbe
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
-const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(140px,1fr) 76px 64px 96px repeat(${n}, minmax(72px,104px)) 32px` })
+const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(132px,1fr) 80px 64px 96px repeat(${n}, minmax(72px,104px)) 32px` })
 
 export function Desktop({ store }: { store: Store }) {
   const { estimate: e, option, flagged } = store
