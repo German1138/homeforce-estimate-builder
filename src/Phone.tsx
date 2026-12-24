@@ -98,11 +98,15 @@ export function Phone({ store }: { store: Store }) {
       <AnimatePresence>
         {sheet && (sheet.kind !== 'line' || editing) && (
           <Sheet key={sheet.kind} title={{ add: 'Add item', total: `${option.name} total`, check: 'Not sent yet', line: editing?.name ?? '' }[sheet.kind]} onClose={() => setSheet(null)}
-            footer={sheet.kind === 'line' && sheet.added && <Button primary className="h-13 w-full text-base" onClick={() => setSheet({ kind: 'add' })}><Plus size={20} aria-hidden />Add another</Button>}>
+            footer={editing && sheet.kind === 'line' && <div className="flex gap-2">
+              <button type="button" aria-label="Remove from estimate" onClick={() => { setSheet(null); store.removeLine(editing) }} className="flex h-13 items-center gap-1.5 rounded-lg px-2 text-base font-medium text-error hover:bg-error-bg"><Trash2 size={18} className="max-[359px]:hidden" aria-hidden />Remove</button>
+              {sheet.added && <Button className="h-13 px-3 text-base" onClick={() => setSheet({ kind: 'add' })}>Add another</Button>}
+              <Button primary className="h-13 flex-1 text-base" onClick={() => setSheet(null)}>Done</Button>
+            </div>}>
             {sheet.kind === 'add' && <AddSheetBody store={store} onDone={(id) => { setSheet({ kind: 'line', id, added: !isCustom(id) }); if (!store.target.includes(option.id)) store.setCurrent(store.target[0]) }} />}
             {sheet.kind === 'total' && <Breakdown big store={store} costs={costs} />}
             {sheet.kind === 'check' && <BeforeSend store={store} onReview={() => setSheet(null)} onSent={() => setSheet(null)} />}
-            {editing && <EditLine line={editing} store={store} costs={costs} toCost={sheet.kind === 'line' && sheet.toCost} setCosts={setCosts} onRemove={() => { setSheet(null); store.removeLine(editing) }} />}
+            {editing && <EditLine line={editing} store={store} costs={costs} toCost={sheet.kind === 'line' && sheet.toCost} setCosts={setCosts} />}
           </Sheet>
         )}
       </AnimatePresence>
@@ -156,7 +160,7 @@ function PhoneRow({ line: l, label, isNew, costs, fresh, flagged, onOpen, onRemo
   )
 }
 
-function EditLine({ line: l, store, costs, toCost, setCosts, onRemove }: { line: Line; store: Store; costs: boolean; toCost?: boolean; setCosts: (v: boolean) => void; onRemove: () => void }) {
+function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; store: Store; costs: boolean; toCost?: boolean; setCosts: (v: boolean) => void }) {
   const { options } = store.estimate
   const here = store.option.id
   const lines = store.estimate.lines.filter((x) => x.tiers.includes(here))
@@ -200,7 +204,6 @@ function EditLine({ line: l, store, costs, toCost, setCosts, onRemove }: { line:
           <button type="button" aria-label="Move down" disabled={i < 0 || i === lines.length - 1} onClick={() => store.moveLine(l.id, 1, here)} className={move}><ArrowDown size={20} aria-hidden /></button>
         </span>
       </div>
-      <button type="button" onClick={onRemove} className="flex h-12 w-full items-center justify-center gap-2 rounded-lg font-medium text-error hover:bg-error-bg"><Trash2 size={18} aria-hidden />Remove from estimate</button>
     </div>
   )
 }
