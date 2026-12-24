@@ -163,9 +163,10 @@ function EditLine({ line: l, store, costs, toCost, setCosts, onRemove }: { line:
   const i = lines.findIndex((x) => x.id === l.id)
   const set = (p: Partial<Line>) => store.updateLine(l.id, p)
   useEffect(() => {
-    const field = document.getElementById(toCost ? 'sheet-cost' : 'sheet-price')
-    if (toCost || (isCustom(l.id) && !l.price)) field?.focus({ preventScroll: true })
+    // Nothing else takes focus on its own: it would bring up the keyboard.
     if (!toCost) return
+    const field = document.getElementById('sheet-cost')
+    field?.focus({ preventScroll: true })
     const t = setTimeout(() => field?.scrollIntoView({ block: 'nearest' }), 320)
     return () => clearTimeout(t)
   }, [])
@@ -184,7 +185,7 @@ function EditLine({ line: l, store, costs, toCost, setCosts, onRemove }: { line:
         {!l.tiers.length && <p role="alert" className="mt-2 text-[15px] font-medium text-error">Choose at least one option, or remove the item.</p>}
       </div>}
       <div className="flex items-center justify-between"><span>Quantity</span><Stepper big label="Quantity" value={l.qty} onChange={(qty) => set({ qty })} /></div>
-      <div className="flex items-center justify-between gap-3"><span>Price<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField id="sheet-price" label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
+      <div className="flex items-center justify-between gap-3"><span>Price<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
       {/* A cost review shows the costs in this sheet only, not in the list behind it. */}
       {costs || toCost ? <>
         <div className="flex items-center justify-between gap-3"><span>Cost<span className="block text-sm tabular-nums text-muted">What you pay{l.cost > 0 && ` · ${lineMargin(l).toFixed(1)}% margin`}</span></span><NumberField id="sheet-cost" label="Cost" prefix="$" max={LIMITS.cost} invalid={toCost && !l.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
@@ -227,10 +228,10 @@ function Sheet({ title, onClose, footer, children }: { title: string; onClose: (
         initial={reduce ? { opacity: 0 } : { y: '100%' }} animate={reduce ? { opacity: 1 } : { y: 0 }} exit={reduce ? { opacity: 0 } : { y: '100%' }} transition={{ duration: 0.28, ease: EASE }}
         className="relative flex max-h-[88%] flex-col rounded-t-2xl bg-raised outline-none">
         <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
-          <h2 className="pt-2 text-lg font-semibold leading-snug">{title}</h2>
+          <h2 className="min-w-0 pt-2 text-lg font-semibold leading-snug">{title}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-muted"><X size={22} aria-hidden /></button>
         </div>
-        <div className="overflow-y-auto px-4 pb-6">{children}</div>
+        <div className="overflow-y-auto overflow-x-hidden px-4 pb-6">{children}</div>
         {footer && <div className="border-t border-line px-4 py-3">{footer}</div>}
       </motion.div>
     </div>

@@ -38,7 +38,7 @@
   --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-good: var(--good); --color-error: var(--error); --color-error-bg: var(--error-bg);
 }
 @layer base {
-  body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 14px; }
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 14px; overflow-wrap: break-word; }
   button { cursor: pointer; }
   button:disabled { cursor: default; }
   :focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
