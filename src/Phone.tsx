@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Send, Star, Trash2, X } from 'lucide-react'
-import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, lacksMeasure, LIMITS, lineMargin, optionsLabel, totals, unitOf, unsolvedLines, type Line } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isHourly, isMeasured, laborOf, lacksLabor, lacksMeasure, LIMITS, lineMargin, optionsLabel, perUnit, totals, unitOf, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
 import { Preview } from './Preview'
 import { NoLabor } from './Desktop'
@@ -154,7 +154,7 @@ function PhoneRow({ line: l, label, isNew, costs, fresh, flagged, onOpen, onRemo
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-medium leading-snug">{l.name}</span>
           <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{isNew && <NewBadge>New</NewBadge>}{l.qty > 0 && (l.qty !== 1 || isMeasured(l)) && `${l.qty.toLocaleString('en-US')} ${isMeasured(l) ? unitOf(l) + ' ' : ''}× ${cash(l.price)} · `}{label}{flagged && !costs && !l.cost && <span className="font-medium text-warn"> · No cost</span>}{flagged && !costs && lacksLabor(l) && <span className="font-medium text-warn"> · No labor</span>}{!l.price && <span className="font-medium text-error"> · No price</span>}{lacksMeasure(l) && <span className="font-medium text-error"> · No measurement</span>}</span>
-          {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h` : 'No labor needed'}</span>}
+          {costs && <span className="block text-[13px] tabular-nums text-muted">{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}%` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : laborOf(l) ? `${laborOf(l)} h` : 'No labor needed'}</span>}
         </span>
         <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">{cash(l.price * l.qty)}</span>
         <ChevronRight size={18} className="-mr-1 shrink-0 text-muted" aria-hidden />
@@ -197,13 +197,13 @@ function EditLine({ line: l, store, costs, toCost, setCosts }: { line: Line; sto
       <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? <>Measurement<span className="block text-sm text-muted">Total, in {unitOf(l)}</span></> : 'Quantity'}</span><Quantity big line={l} onChange={set} /></div>
       {isArea(unitOf(l)) && <div className="flex items-center justify-between gap-3"><span className="text-muted">Or work it out<span className="block text-sm">In feet</span></span><SizeFields line={l} onChange={set} className="h-12 w-24" /></div>}
       <MissingMeasure line={l} className="-mt-2 text-[15px]" />
-      <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? `Price per ${unitOf(l)}` : 'Price'}<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
+      <div className="flex items-center justify-between gap-3"><span>{perUnit(l) ? `Price per ${unitOf(l)}` : 'Price'}<span className="block text-sm text-muted">What the homeowner pays</span></span><NumberField label="Price" prefix="$" max={LIMITS.price} value={l.price} onChange={(price) => set({ price })} className="h-12 w-36" /></div>
       {/* A cost review shows the costs in this sheet only, not in the list behind it. */}
       {costs || toCost ? <>
-        <div className="flex items-center justify-between gap-3"><span>{isMeasured(l) ? `Cost per ${unitOf(l)}` : 'Cost'}<span className="block text-sm tabular-nums text-muted">What you pay{l.cost > 0 && ` · ${lineMargin(l).toFixed(1)}% margin`}</span></span><NumberField id="sheet-cost" label="Cost" prefix="$" max={LIMITS.cost} invalid={toCost && !l.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
+        <div className="flex items-center justify-between gap-3"><span>{perUnit(l) ? `Cost per ${unitOf(l)}` : 'Cost'}<span className="block text-sm tabular-nums text-muted">What you pay{l.cost > 0 && ` · ${lineMargin(l).toFixed(1)}% margin`}</span></span><NumberField id="sheet-cost" label="Cost" prefix="$" max={LIMITS.cost} invalid={toCost && !l.cost} value={l.cost} onChange={(cost) => set({ cost })} className="h-12 w-36" /></div>
         <div>
-          <div className="flex items-center justify-between gap-3"><span>Labor, hours{isMeasured(l) && <span className="block text-sm text-muted">For the whole job</span>}</span><NumberField label="Labor hours" max={LIMITS.labor} invalid={lacksLabor(l)} value={l.labor || null} onChange={(labor) => set({ labor })} className="h-12 w-36" /></div>
-          {!l.labor && <NoLabor line={l} store={store} />}
+          {isHourly(l) ? <p className="text-sm text-muted">Labor: {l.qty} h, the same hours you bill</p> : <div className="flex items-center justify-between gap-3"><span>Labor, hours{isMeasured(l) && <span className="block text-sm text-muted">For the whole job</span>}</span><NumberField label="Labor hours" max={LIMITS.labor} invalid={lacksLabor(l)} value={l.labor || null} onChange={(labor) => set({ labor })} className="h-12 w-36" /></div>}
+          {!laborOf(l) && <NoLabor line={l} store={store} />}
         </div>
       </> : <button type="button" onClick={() => setCosts(true)} className="flex min-h-12 w-full items-center gap-2 text-left font-medium text-brand-text"><Eye size={18} aria-hidden />Show cost and labor<span className="ml-auto text-sm text-warn">{[!l.cost && 'No cost', lacksLabor(l) && 'No labor'].filter(Boolean).join(' · ')}</span></button>}
       <div className="flex items-center justify-between"><span>Order in the list</span>

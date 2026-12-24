@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
-import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, lacksMeasure, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line, type Option } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isHourly, isMeasured, laborOf, lacksLabor, lacksMeasure, LIMITS, lineMargin, perUnit, totals, unitOf, unsolvedLines, type Line, type Option } from './estimate'
 import { AddBar } from './AddItem'
 import { Preview } from './Preview'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
@@ -188,7 +188,7 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
             {!l.price && <span className="font-medium text-error">No price · </span>}
             {lacksMeasure(l) && <span className="font-medium text-error">No measurement · </span>}
             {l.qty !== 1 && l.qty * l.price > 0 && <span className="text-ink">{cash(l.qty * l.price)} total · </span>}
-            {costs ? <>{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : l.labor ? `${l.labor} h labor` : 'No labor needed'}</>
+            {costs ? <>{l.cost ? `${cash(l.cost)} cost · ${lineMargin(l).toFixed(1)}% margin` : <span className="font-medium text-warn">No cost</span>} · {lacksLabor(l) ? <span className="font-medium text-warn">No labor</span> : laborOf(l) ? `${laborOf(l)} h labor` : 'No labor needed'}</>
               : l.desc || 'No description'}
           </span>
         </button>
@@ -229,9 +229,9 @@ function LineDetails({ line: l, store, flagged }: { line: Line; store: Store; fl
         <input value={l.desc} maxLength={200} placeholder="What the homeowner reads" onChange={(ev) => store.updateLine(l.id, { desc: ev.target.value })} className="mt-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted hover:border-line-strong" />
       </label>
       {isMeasured(l) && isArea(unitOf(l)) && <div className="w-44 text-[13px] text-muted">Or length × width, feet<div className="mt-1"><SizeFields line={l} onChange={(p) => store.updateLine(l.id, p)} className="h-9 text-sm text-ink" /></div></div>}
-      <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? `Cost per ${unitOf(l)}` : 'Your cost'}<NumberField id={'cost-' + l.id} label="Your cost" prefix="$" max={LIMITS.cost} invalid={flagged && !l.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
-      <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? 'Total hours' : 'Labor, hours'}<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>
-      {!l.labor && <NoLabor line={l} store={store} />}
+      <div className="w-24 text-[13px] text-muted">{perUnit(l) ? `Cost per ${unitOf(l)}` : 'Your cost'}<NumberField id={'cost-' + l.id} label="Your cost" prefix="$" max={LIMITS.cost} invalid={flagged && !l.cost} value={l.cost} onChange={(cost) => store.updateLine(l.id, { cost })} className="mt-1 h-9 text-sm text-ink" /></div>
+      {!isHourly(l) && <div className="w-24 text-[13px] text-muted">{isMeasured(l) ? 'Total hours' : 'Labor, hours'}<NumberField id={'labor-' + l.id} label="Labor hours" max={LIMITS.labor} invalid={flagged && lacksLabor(l)} value={l.labor || null} onChange={(labor) => store.updateLine(l.id, { labor })} className="mt-1 h-9 text-sm text-ink" /></div>}
+      {!laborOf(l) && <NoLabor line={l} store={store} />}
       <button type="button" onClick={() => store.removeLine(l)} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 font-medium text-error hover:bg-error-bg"><Trash2 size={15} aria-hidden />Remove</button>
     </div>
   )

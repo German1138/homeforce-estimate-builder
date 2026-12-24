@@ -65,8 +65,13 @@ export const unitOf = (l: CatalogItem): Unit => l.unit ?? 'each'
 export const isMeasured = (l: CatalogItem) => (MEASURED as readonly string[]).includes(unitOf(l))
 export const isArea = (unit: Unit) => unit === 'sq ft' || unit === 'sq yd'
 export const areaOf = (s: Size, unit: Unit) => Math.round((s.length * s.width * 100) / (unit === 'sq yd' ? 9 : 1)) / 100
+/** Billed by the hour, so its quantity is its labor and there is no second number to disagree with it. */
+export const isHourly = (l: CatalogItem) => unitOf(l) === 'hour'
+/** Each hour or each sq ft has its own price, unlike a plain item. */
+export const perUnit = (l: CatalogItem) => isMeasured(l) || isHourly(l)
+export const laborOf = (l: Line) => (isHourly(l) ? l.qty : l.labor)
 /** A measured job takes the hours it takes, so only counted items multiply them. */
-const lineHours = (l: Line) => (l.labor ?? 0) * (isMeasured(l) ? 1 : l.qty)
+const lineHours = (l: Line) => (laborOf(l) ?? 0) * (perUnit(l) ? 1 : l.qty)
 /** Changes the unit. The quantity starts over, unless both units count the same thing or measure the same area. */
 export function withUnit(l: Line, unit: Unit): Partial<Line> {
   const from = unitOf(l)
@@ -78,7 +83,7 @@ export function withUnit(l: Line, unit: Unit): Partial<Line> {
 }
 /** Priced by size, with no size yet: it adds nothing to the total. */
 export const lacksMeasure = (l: Line) => isMeasured(l) && !l.qty
-export const lacksLabor = (l: Line) => !l.labor && !l.noLaborOk
+export const lacksLabor = (l: Line) => !laborOf(l) && !l.noLaborOk
 
 export function totals(e: Estimate, option: string) {
   const lines = e.lines.filter((l) => l.tiers.includes(option))
