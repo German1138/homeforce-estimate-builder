@@ -67,12 +67,14 @@ export const isArea = (unit: Unit) => unit === 'sq ft' || unit === 'sq yd'
 export const areaOf = (s: Size, unit: Unit) => Math.round((s.length * s.width * 100) / (unit === 'sq yd' ? 9 : 1)) / 100
 /** A measured job takes the hours it takes, so only counted items multiply them. */
 const lineHours = (l: Line) => (l.labor ?? 0) * (isMeasured(l) ? 1 : l.qty)
-/** Changes the unit and keeps the quantity only where it still means something. */
+/** Changes the unit. The quantity starts over, unless both units count the same thing or measure the same area. */
 export function withUnit(l: Line, unit: Unit): Partial<Line> {
-  if (!isMeasured({ ...l, unit })) return { unit, size: undefined, qty: Math.min(LIMITS.qty, Math.max(1, Math.round(l.qty))) }
-  if (!isMeasured(l)) return { unit, size: undefined, qty: 0 }
-  if (!isArea(unit)) return { unit, size: undefined }
-  return { unit, qty: l.size?.length && l.size.width ? areaOf(l.size, unit) : l.qty }
+  const from = unitOf(l)
+  if (unit === from) return {}
+  if (!isMeasured({ ...l, unit })) return isMeasured(l) ? { unit, size: undefined, qty: 1 } : { unit }
+  if (!isArea(from) || !isArea(unit)) return { unit, size: undefined, qty: 0 }
+  if (l.size?.length && l.size.width) return { unit, qty: areaOf(l.size, unit) }
+  return { unit, qty: Math.round(l.qty * (unit === 'sq ft' ? 9 : 1 / 9) * 100) / 100 }
 }
 /** Priced by size, with no size yet: it adds nothing to the total. */
 export const lacksMeasure = (l: Line) => isMeasured(l) && !l.qty
