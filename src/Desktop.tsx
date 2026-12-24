@@ -9,7 +9,7 @@ import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Stepper, Tick }
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
-const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(0,1fr) 76px 96px repeat(${n}, 104px)` })
+const columns = (n: number) => ({ gridTemplateColumns: `24px minmax(180px,1fr) 76px 96px repeat(${n}, minmax(72px,104px)) 32px` })
 
 export function Desktop({ store }: { store: Store }) {
   const { estimate: e, option, flagged } = store
@@ -71,7 +71,7 @@ export function Desktop({ store }: { store: Store }) {
             <div className="relative z-30 px-5 py-4"><AddBar store={store} /></div>
             <div className="min-h-0 flex-1 overflow-y-auto">
 
-            <div style={columns(e.options.length)} className={cx(GRID, 'sticky top-0 z-20 border-y border-line bg-surface px-5')}>
+            <div style={columns(e.options.length)} className={cx(GRID, 'sticky top-0 z-20 border-y border-line bg-surface pl-5 pr-2')}>
               <span />
               <div className="flex flex-wrap items-end gap-x-2 self-end pb-2.5">
                 <button type="button" aria-pressed={costs} onClick={() => setCosts(!costs)} className="-ml-1 flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] text-muted hover:bg-sunken hover:text-ink">
@@ -99,7 +99,7 @@ export function Desktop({ store }: { store: Store }) {
             </div>
 
             <OptionDiff store={store} className="border-b border-line px-5 py-3 pl-12" />
-            <Reorder.Group axis="y" values={e.lines} onReorder={(lines) => store.patch({ lines })} className="px-5">
+            <Reorder.Group axis="y" values={e.lines} onReorder={(lines) => store.patch({ lines })} className="pl-5 pr-2">
               <AnimatePresence initial={false}>
                 {e.lines.map((l) => (
                   <Row key={l.id} line={l} store={store} costs={costs} newIn={prev && added.includes(l) ? option.name : undefined} fresh={store.justAdded === l.id} flagged={isFlagged(l.id)}
@@ -175,6 +175,7 @@ function Row({ line: l, store, costs, newIn, fresh, flagged, open, onToggle }: {
             </button>
           )
         })}
+        <button type="button" aria-label={`Remove ${l.name}`} title="Remove" onClick={() => store.removeLine(l)} className="grid size-8 place-items-center self-center rounded-lg text-muted hover:bg-error-bg hover:text-error"><Trash2 size={16} aria-hidden /></button>
       </div>
       <AnimatePresence initial={false}>
         {open && (
