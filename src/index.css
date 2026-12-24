@@ -16,7 +16,7 @@
   --brand: #234f6b; --brand-ink: #ffffff; --brand-text: #234f6b;
   --focus-col: #edf4f8; --flash: #cfe4f0;
   --warn: #8a4b08; --warn-bg: #fdf1e1;
-  --good: #1d6b45; --error: #b3261e; --error-bg: #fdecea;
+  --good: #1d6b45; --good-bg: #e5f4ec; --error: #b3261e; --error-bg: #fdecea;
 }
 .dark {
   color-scheme: dark;
@@ -26,7 +26,7 @@
   --brand: #a5d0e8; --brand-ink: #0d2230; --brand-text: #a5d0e8;
   --focus-col: #1a2830; --flash: #28495c;
   --warn: #f2b46b; --warn-bg: #33261a;
-  --good: #7fd0a5; --error: #ffaaa2; --error-bg: #3a1f1d;
+  --good: #7fd0a5; --good-bg: #17332a; --error: #ffaaa2; --error-bg: #3a1f1d;
 }
 @theme inline {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
@@ -35,7 +35,7 @@
   --color-ink: var(--ink); --color-muted: var(--muted);
   --color-brand: var(--brand); --color-brand-ink: var(--brand-ink); --color-brand-text: var(--brand-text);
   --color-focus-col: var(--focus-col); --color-flash: var(--flash);
-  --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-good: var(--good); --color-error: var(--error); --color-error-bg: var(--error-bg);
+  --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-good: var(--good); --color-good-bg: var(--good-bg); --color-error: var(--error); --color-error-bg: var(--error-bg);
 }
 @layer base {
   body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 14px; overflow-wrap: break-word; }

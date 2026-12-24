@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, ArrowLeft, ArrowRight, Copy, Landmark, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, Copy, Landmark, Minus, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
 import { blurbFromItems, comparison, issues, LIMITS, money, shortName, totals, type Line } from './estimate'
 import { cx, Money, NumberField } from './ui'
 import type { Store } from './store'
@@ -48,16 +48,16 @@ export function OptionDiff({ store, className }: { store: Store; className?: str
   if (!c) return null
   const names = (a: Line[]) => a.map(shortName).join(', ')
   const rows = [
-    ...c.swaps.map((s) => ({ key: s.to.id, label: 'Replaces', text: <><span className="text-muted">{shortName(s.from)}</span> with {shortName(s.to)}</> })),
-    c.adds.length > 0 && { key: 'adds', label: 'Adds', text: names(c.adds) },
-    c.removes.length > 0 && { key: 'removes', label: 'Removes', text: names(c.removes) },
+    ...c.swaps.map((s) => ({ key: s.to.id, label: 'Replaces', icon: ArrowLeftRight, tone: 'bg-focus-col text-brand-text', text: <>{shortName(s.from)} <span className="text-muted">with</span> {shortName(s.to)}</> })),
+    c.adds.length > 0 && { key: 'adds', label: 'Adds', icon: Plus, tone: 'bg-good-bg text-good', text: names(c.adds) },
+    c.removes.length > 0 && { key: 'removes', label: 'Removes', icon: Minus, tone: 'bg-error-bg text-error', text: names(c.removes) },
   ].filter((r) => r !== false)
   return (
     <section aria-label={`${store.option.name} compared with ${c.prev.name}`} className={className}>
       <p className="font-semibold tabular-nums">{c.price ? `${money(Math.abs(c.price))} ${c.price > 0 ? 'more' : 'less'} than ${c.prev.name}` : `Same price as ${c.prev.name}`}</p>
       {rows.length ? (
-        <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px] leading-snug">
-          {rows.map((r) => <div key={r.key} className="contents"><dt className="font-medium text-brand-text">{r.label}</dt><dd className="break-words">{r.text}</dd></div>)}
+        <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px] leading-snug">
+          {rows.map((r) => <div key={r.key} className="contents"><dt className={cx('flex h-6 items-center gap-1 self-start rounded-md px-1.5 font-semibold', r.tone)}><r.icon size={13} strokeWidth={2.5} aria-hidden />{r.label}</dt><dd className="break-words pt-[3px] text-ink">{r.text}</dd></div>)}
         </dl>
       ) : <p className="mt-1 text-[13px] text-muted">Same items</p>}
     </section>
@@ -65,7 +65,7 @@ export function OptionDiff({ store, className }: { store: Store; className?: str
 }
 
 /** Marks an item the option before doesn't have. */
-export const NewBadge = ({ children }: { children: string }) => <><span className="mr-0.5 inline-block rounded bg-focus-col px-1.5 font-medium text-brand-text">{children}</span>{' '}</>
+export const NewBadge = ({ children }: { children: string }) => <><span className="mr-0.5 inline-block rounded bg-good-bg px-1.5 font-medium text-good">{children}</span>{' '}</>
 
 /** Name, description and actions for the option being edited. */
 export function OptionEditor({ store }: { store: Store }) {
