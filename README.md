@@ -21,3 +21,9 @@ The contractor builds the options and the homeowner chooses, so this screen is o
 - An estimate can have one to four options.
 - The Desktop/Phone switch is only for reviewing. The layout follows the screen width.
 - Present, sending, AI rewrite, plans and navigation are out of scope.
+
+## Deploy
+Static build, no environment variables. `vercel.json` has the settings.
+
+    npx vercel login
+    npx vercel --prod
