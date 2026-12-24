@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
-import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line } from './estimate'
+import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line, type Option } from './estimate'
 import { AddBar } from './AddItem'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
@@ -87,21 +87,23 @@ export function Desktop({ store }: { store: Store }) {
               <span className="self-end pb-4 text-center text-[13px] text-muted">Qty</span>
               <span className="self-end pb-4 pl-2 text-[13px] text-muted">Unit</span>
               <span className="self-end pb-4 pr-3 text-right text-[13px] text-muted">Price</span>
+              <Reorder.Group as="div" axis="x" values={e.options} onReorder={store.reorderOptions} style={{ gridColumn: `6 / span ${e.options.length}`, gridTemplateColumns: `repeat(${e.options.length}, minmax(0, 1fr))` }} className="grid">
               {e.options.map((o) => {
                 const s = totals(e, o.id), on = option.id === o.id
                 return (
-                  <button key={o.id} type="button" aria-pressed={on} onClick={() => store.setCurrent(o.id)}
-                    className={cx('relative flex min-w-0 flex-col items-center px-1 pb-2.5 pt-3 text-center transition-colors duration-150', on ? 'bg-focus-col' : 'hover:bg-sunken')}>
+                  <OptionHeader key={o.id} option={o} on={on} draggable={e.options.length > 1} onPick={() => store.setCurrent(o.id)} onMove={(d) => store.moveOption(o.id, d)}>
                     <span className="flex max-w-full items-center gap-1 text-[13px] font-medium">
+                      {e.options.length > 1 && <GripVertical size={13} aria-hidden className="-ml-1 shrink-0 text-line-strong" />}
                       <span className="truncate">{o.name}</span>{e.recommended === o.id && <Star size={12} fill="currentColor" aria-label="Recommended" className="shrink-0 text-brand-text" />}
                     </span>
                     <span className="text-[17px] font-semibold leading-6"><Money value={s.total} /></span>
                     <span className="grid h-4 max-w-full place-items-center overflow-hidden"><Delta value={s.total} fallback={diffLabel(e, o.id)} /></span>
                     {costs && <span className="text-xs tabular-nums text-muted">{s.margin.toFixed(1)}% · {s.hours} h</span>}
                     {on && <motion.span layoutId="tier-bar" transition={{ duration: 0.2, ease: EASE }} className="absolute inset-x-0 -bottom-px h-0.5 bg-brand-text" />}
-                  </button>
+                  </OptionHeader>
                 )
               })}
+              </Reorder.Group>
             </div>
 
             <OptionDiff store={store} className="border-b border-line px-5 py-3 pl-12" />
@@ -128,6 +130,23 @@ export function Desktop({ store }: { store: Store }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/** A column header: click to edit the option, drag it or use the arrow keys to reorder. */
+function OptionHeader({ option, on, draggable, onPick, onMove, children }: { option: Option; on: boolean; draggable: boolean; onPick: () => void; onMove: (d: number) => void; children: ReactNode }) {
+  const drag = useDragControls()
+  const dragged = useRef(false)
+  return (
+    <Reorder.Item as="div" value={option} dragListener={false} dragControls={drag} onDrag={(_, i) => { if (Math.abs(i.offset.x) > 6) dragged.current = true }}
+      whileDrag={{ zIndex: 10, boxShadow: '0 10px 24px -8px rgb(0 0 0 / 0.35)' }} className="relative min-w-0 bg-surface">
+      <button type="button" aria-pressed={on} title={draggable ? 'Drag to reorder' : undefined} aria-description={draggable ? 'Use the left and right arrow keys to move this option' : undefined}
+        onPointerDown={(ev) => { dragged.current = false; if (draggable) drag.start(ev) }} onClick={() => { if (!dragged.current) onPick() }}
+        onKeyDown={(ev) => { if (ev.key === 'ArrowLeft') { ev.preventDefault(); onMove(-1) } if (ev.key === 'ArrowRight') { ev.preventDefault(); onMove(1) } }}
+        className={cx('relative flex h-full w-full min-w-0 touch-pan-y select-none flex-col items-center px-1 pb-2.5 pt-3 text-center transition-colors duration-150', draggable && 'cursor-grab active:cursor-grabbing', on ? 'bg-focus-col' : 'hover:bg-sunken')}>
+        {children}
+      </button>
+    </Reorder.Item>
   )
 }
 

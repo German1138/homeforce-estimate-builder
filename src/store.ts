@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { INITIAL, isMeasured, issues, MAX_OPTIONS, ME, optionsLabel, stamp, type CatalogItem, type Estimate, type Line } from './estimate'
+import { INITIAL, isMeasured, issues, MAX_OPTIONS, ME, optionsLabel, stamp, type CatalogItem, type Estimate, type Line, type Option } from './estimate'
 
 type Hot = { data?: { v2?: Estimate }; snapshot?: (f: () => unknown) => void }
 const hot = (window as unknown as { claude?: { hot?: Hot } }).claude?.hot
@@ -84,6 +84,13 @@ export function useEstimate() {
 
     updateOption: (id: string, p: { name?: string; blurb?: string }) =>
       set((e) => ({ ...e, options: e.options.map((o) => (o.id === id ? { ...o, ...p } : o)) })),
+    reorderOptions: (sorted: Option[]) => set((e) => ({ ...e, options: sorted.flatMap((s) => e.options.find((o) => o.id === s.id) ?? []) })),
+    moveOption: (id: string, d: number) => set((e) => {
+      const a = [...e.options], i = a.findIndex((o) => o.id === id), j = i + d
+      if (j < 0 || j >= a.length) return e
+      a.splice(j, 0, ...a.splice(i, 1))
+      return { ...e, options: a }
+    }),
     addOption: (copyOf?: string) => {
       if (estimate.options.length >= MAX_OPTIONS) return say(`An estimate can have up to ${MAX_OPTIONS} options here`)
       const id = uid(), src = estimate.options.find((o) => o.id === copyOf)

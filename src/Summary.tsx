@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertCircle, Copy, Landmark, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, Copy, Landmark, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
 import { blurbFromItems, comparison, issues, LIMITS, money, shortName, totals, type Line } from './estimate'
 import { cx, Money, NumberField } from './ui'
 import type { Store } from './store'
@@ -33,7 +33,7 @@ export function Breakdown({ store, costs, big }: { store: Store; costs: boolean;
         <dt className="truncate">{option.name} total</dt><dd><Money value={t.total} cents /></dd>
       </div>
       <div className={row}><dt className="text-muted">Financing from</dt><dd><Money value={t.monthly} cents />/mo</dd></div>
-      <button type="button" onClick={() => store.outOfScope('Pay over time')} className={cx(link, '-ml-2 flex items-center gap-1.5')}><Landmark size={15} aria-hidden />Pay over time</button>
+      <div><dt className="sr-only">Financing</dt><dd><button type="button" onClick={() => store.outOfScope('Pay over time')} className={cx(link, '-ml-2 flex items-center gap-1.5')}><Landmark size={15} aria-hidden />Pay over time</button></dd></div>
       {costs && <>
         <div className={row}><dt className="text-muted">Profit</dt><dd><Money value={t.profit} /> · {t.margin.toFixed(1)}%</dd></div>
         <div className={row}><dt className="text-muted">Labor</dt><dd>{t.hours} h</dd></div>
@@ -72,6 +72,7 @@ export function OptionEditor({ store }: { store: Store }) {
   const { estimate: e, option: o } = store
   const single = e.options.length === 1
   const rec = e.recommended === o.id
+  const at = e.options.findIndex((x) => x.id === o.id)
   const act = 'flex min-h-9 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted hover:bg-sunken hover:text-ink max-md:min-h-11 max-md:text-sm'
   return (
     <div>
@@ -95,6 +96,10 @@ export function OptionEditor({ store }: { store: Store }) {
           store.updateOption(o.id, { blurb: blurbFromItems(e, o.id) })
           store.say('Description written from the items. Check it before sending', (x) => ({ ...x, options: x.options.map((y) => (y.id === o.id ? { ...y, blurb: old } : y)) }))
         }}><PenLine size={14} aria-hidden />Write from items</button>
+        {!single && <>
+          <button type="button" className={cx(act, 'disabled:opacity-40')} aria-label={`Move ${o.name} left`} title="Move left" disabled={at === 0} onClick={() => store.moveOption(o.id, -1)}><ArrowLeft size={16} aria-hidden /></button>
+          <button type="button" className={cx(act, 'disabled:opacity-40')} aria-label={`Move ${o.name} right`} title="Move right" disabled={at === e.options.length - 1} onClick={() => store.moveOption(o.id, 1)}><ArrowRight size={16} aria-hidden /></button>
+        </>}
         <button type="button" className={act} onClick={() => store.addOption(o.id)}><Copy size={14} aria-hidden />Duplicate</button>
         {!single && <button type="button" className={act} onClick={store.removeOption}><Trash2 size={14} aria-hidden />Delete</button>}
         {!single && <button type="button" className={act} onClick={store.keepOnly}>Keep only this option</button>}
