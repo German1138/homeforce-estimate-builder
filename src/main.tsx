@@ -17,9 +17,44 @@ function useWidth() {
   return w
 }
 
-function App() {
-  const store = useEstimate()
+/** Scrolls the focused field into its own panel. Moving only that panel keeps the rest of the page in place. */
+function revealField() {
+  const field = document.activeElement
+  if (!(field instanceof HTMLElement) || !field.matches('input, textarea, [contenteditable]')) return
+  let box = field.parentElement
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+  if (!box) return
+  const f = (field.closest('label') ?? field).getBoundingClientRect(), b = box.getBoundingClientRect(), gap = 16
+  if (f.bottom + gap > b.bottom) box.scrollTop += Math.min(f.bottom + gap - b.bottom, f.top - gap - b.top)
+  else if (f.top - gap < b.top) box.scrollTop -= b.top + gap - f.top
+}
+
+/** Phone keyboards cover the page without resizing it, so the app takes the size of what is still visible. */
+function useVisibleArea() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    let last = vv.height
+    const fit = () => {
+      if (vv.scale > 1.01) return // Zoomed in by hand: leave the layout alone.
+      root.style.setProperty('--visible-height', `${vv.height}px`)
+      root.style.setProperty('--visible-top', `${vv.offsetTop}px`)
+      if (vv.height < last) requestAnimationFrame(revealField)
+      last = vv.height
+    }
+    // Moving to another field while the keyboard is already open.
+    const focus = () => { if (vv.height < innerHeight - 100) requestAnimationFrame(revealField) }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    addEventListener('focusin', focus)
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); removeEventListener('focusin', focus) }
+  }, [])
+}
+
+function App() {  const store = useEstimate()
   const width = useWidth()
+  useVisibleArea()
   const [view, setView] = useState<'desktop' | 'phone'>('desktop')
   const [dark, setDark] = useState(startsDark)
   useEffect(() => { root.classList.toggle('dark', dark) }, [dark])
@@ -31,7 +66,7 @@ function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex h-dvh flex-col">
+      <div className="fixed inset-x-0 top-[var(--visible-top,0px)] flex h-[var(--visible-height,100dvh)] flex-col">
         <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 text-[13px] text-muted">
           <span className="min-w-0 flex-1 truncate">Prototype with sample data. The layout adapts to your screen on its own; Preview is only for reviewing.</span>
           {fitsDesktop && (
