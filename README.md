@@ -22,7 +22,7 @@ The contractor builds the options and the homeowner chooses, so this screen is o
 - An estimate can have one to four options.
 - The Screen size switch is only for reviewing. The layout follows the screen width.
 - Sending, status changes, sharing photos, pay over time, AI rewrite, plans and navigation are out of scope. Their buttons say so. Images for each option were left out on purpose.
-- Preview shows what the homeowner sees. It never includes costs, margins, labor hours or notes.
+- Preview shows what the homeowner sees: a card and a price for each option, then a grid with the differences first. Choosing one there is only for trying it out. It never includes costs, margins, labor hours or notes.
 - Measured items are priced per unit, but their labor hours are for the whole job.
 
 ## Deploy

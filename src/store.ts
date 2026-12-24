@@ -17,6 +17,8 @@ export function useEstimate() {
   /** Lines the last review pointed at, and the issue it was about. k restarts the scroll when asked again. */
   const [flagged, setFlagged] = useState<{ ids: string[]; key?: string; k: number }>({ ids: [], k: 0 })
   const [triedToSend, setTried] = useState(false)
+  /** The option picked in the preview, as the homeowner would. Only for trying it out. */
+  const [chosen, setChosen] = useState<string | null>(null)
   const [mode, setModeRaw] = useState<'edit' | 'preview'>('edit')
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export function useEstimate() {
   }
 
   return {
-    estimate, notice, justAdded, option, target, flagged, triedToSend, mode, setMode, patch, say, review, setCurrent, setAddTo,
+    estimate, notice, justAdded, option, target, flagged, triedToSend, mode, setMode, chosen, setChosen, patch, say, review, setCurrent, setAddTo,
     outOfScope: (what: string) => say(`${what} isn’t part of this prototype`),
 
     updateLine: (id: string, p: Partial<Line>) =>
@@ -142,7 +144,7 @@ export function useEstimate() {
     },
     undo: () => { if (notice?.undo) { setJustAdded(null); set(notice.undo) } setNotice(null) },
     reset: () => {
-      set(INITIAL); setNotice(null); setJustAdded(null); setFlagged({ ids: [], k: 0 }); setTried(false); setModeRaw('edit')
+      set(INITIAL); setNotice(null); setJustAdded(null); setFlagged({ ids: [], k: 0 }); setTried(false); setModeRaw('edit'); setChosen(null)
       setCurrent('better'); setAddTo(INITIAL.options.map((o) => o.id))
     },
   }
