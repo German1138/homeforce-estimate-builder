@@ -150,6 +150,8 @@ export function Segmented<T extends string>({ options, value, onChange, label, b
   )
 }
 
+export const MODES: { id: 'edit' | 'preview'; name: string }[] = [{ id: 'edit', name: 'Edit' }, { id: 'preview', name: 'Preview' }]
+
 export function UnitSelect({ line, onChange, className }: { line: Line; onChange: (p: Partial<Line>) => void; className: string }) {
   const group = (label: string, units: readonly Unit[]) => <optgroup label={label}>{units.map((u) => <option key={u}>{u}</option>)}</optgroup>
   return (

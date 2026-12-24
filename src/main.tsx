@@ -68,9 +68,9 @@ function App() {  const store = useEstimate()
     <MotionConfig reducedMotion="user">
       <div className="fixed inset-x-0 top-[var(--visible-top,0px)] flex h-[var(--visible-height,100dvh)] flex-col">
         <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 text-[13px] text-muted">
-          <span className="min-w-0 flex-1 truncate">Prototype with sample data. The layout adapts to your screen on its own; Preview is only for reviewing.</span>
+          <span className="min-w-0 flex-1 truncate">Prototype with sample data. The layout adapts to your screen on its own; Screen size is only for reviewing.</span>
           {fitsDesktop && (
-            <div role="group" aria-label="Preview size" className="flex items-center rounded-lg bg-line p-0.5"><span className="px-2">Preview</span>
+            <div role="group" aria-label="Screen size" className="flex items-center rounded-lg bg-line p-0.5"><span className="px-2">Screen size</span>
               <button type="button" aria-pressed={!phone} onClick={() => setView('desktop')} className={seg(!phone)}><Monitor size={15} aria-hidden />Desktop</button>
               <button type="button" aria-pressed={phone} onClick={() => setView('phone')} className={seg(phone)}><Smartphone size={15} aria-hidden />Phone</button>
             </div>

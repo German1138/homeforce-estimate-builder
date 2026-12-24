@@ -3,9 +3,10 @@ import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } f
 import { ArrowLeft, Calendar, ChevronDown, Eye, EyeOff, FileText, GripVertical, Home, Inbox, Plus, Presentation, Receipt, Send, Settings, Star, Tag, Trash2, Users, Wrench } from 'lucide-react'
 import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, totals, unitOf, unsolvedLines, type Line, type Option } from './estimate'
 import { AddBar } from './AddItem'
+import { Preview } from './Preview'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Quantity, SizeFields, Stages, Tick, UnitSelect } from './ui'
+import { Button, cx, Delta, EASE, Money, MODES, NameInput, NumberField, Quantity, Segmented, SizeFields, Stages, Tick, UnitSelect } from './ui'
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
@@ -66,11 +67,12 @@ export function Desktop({ store }: { store: Store }) {
             </div>
             <p className="truncate text-muted">Amanda Jorgensen · 522 W 2600 S, Taylorsville · Estimate #3782</p>
           </div>
-          <Button onClick={() => store.outOfScope('Present mode')}><Presentation size={17} aria-hidden />Present</Button>
+          <Segmented label="Mode" options={MODES} value={store.mode} onChange={store.setMode} />
+          <Button onClick={() => store.setMode('preview')}><Presentation size={17} aria-hidden />Present</Button>
           <Button primary onClick={() => store.send()}><Send size={17} aria-hidden />Send</Button>
         </header>
 
-        <div className="flex min-h-0 flex-1">
+        {store.mode === 'preview' ? <main className="flex min-h-0 flex-1"><Preview store={store} /></main> : <div className="flex min-h-0 flex-1">
           <main className="flex min-w-0 flex-1 flex-col">
             {/* Outside the scroll, so the search stays in view while items are added. */}
             <div className="relative z-30 px-5 py-4"><AddBar store={store} /></div>
@@ -127,7 +129,7 @@ export function Desktop({ store }: { store: Store }) {
             {!store.triedToSend && <BeforeSend store={store} />}
             <Details store={store} />
           </aside>
-        </div>
+        </div>}
       </div>
     </div>
   )

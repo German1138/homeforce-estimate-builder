@@ -17,6 +17,7 @@ export function useEstimate() {
   /** Lines the last review pointed at, and the issue it was about. k restarts the scroll when asked again. */
   const [flagged, setFlagged] = useState<{ ids: string[]; key?: string; k: number }>({ ids: [], k: 0 })
   const [triedToSend, setTried] = useState(false)
+  const [mode, setModeRaw] = useState<'edit' | 'preview'>('edit')
 
   useEffect(() => {
     // Uploaded files live only in this tab, so they are left out of the saved state.
@@ -32,6 +33,8 @@ export function useEstimate() {
   const say = (text: string, undo?: Undo) => setNotice({ text, undo, k: Date.now() })
   const option = estimate.options.find((o) => o.id === current) ?? estimate.options[0]
   const target = estimate.options.length === 1 ? [option.id] : estimate.options.map((o) => o.id).filter((id) => addTo.includes(id))
+  // Coming back from the preview should not replay the last add.
+  const setMode = (m: 'edit' | 'preview') => { setJustAdded(null); setModeRaw(m) }
   const review = (ids: string[], key?: string) => setFlagged({ ids, key, k: Date.now() })
 
   /** Drops options, plus the items that were only in them. */
@@ -49,7 +52,7 @@ export function useEstimate() {
   }
 
   return {
-    estimate, notice, justAdded, option, target, flagged, triedToSend, patch, say, review, setCurrent, setAddTo,
+    estimate, notice, justAdded, option, target, flagged, triedToSend, mode, setMode, patch, say, review, setCurrent, setAddTo,
     outOfScope: (what: string) => say(`${what} isn’t part of this prototype`),
 
     updateLine: (id: string, p: Partial<Line>) =>
@@ -127,6 +130,7 @@ export function useEstimate() {
       const stop = found.filter((i) => i.blocking || !anyway)
       if (stop.length) {
         setTried(true)
+        setModeRaw('edit') // What is missing can only be fixed there.
         review([...new Set(stop.flatMap((i) => i.lines))])
         return false
       }
@@ -136,7 +140,7 @@ export function useEstimate() {
     },
     undo: () => { if (notice?.undo) { setJustAdded(null); set(notice.undo) } setNotice(null) },
     reset: () => {
-      set(INITIAL); setNotice(null); setJustAdded(null); setFlagged({ ids: [], k: 0 }); setTried(false)
+      set(INITIAL); setNotice(null); setJustAdded(null); setFlagged({ ids: [], k: 0 }); setTried(false); setModeRaw('edit')
       setCurrent('better'); setAddTo(INITIAL.options.map((o) => o.id))
     },
   }

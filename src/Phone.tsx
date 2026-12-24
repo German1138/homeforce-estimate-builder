@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, Reorder, useDragControls, useIsPresent, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Presentation, Send, Star, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Plus, Send, Star, Trash2, X } from 'lucide-react'
 import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIMITS, lineMargin, optionsLabel, totals, unitOf, unsolvedLines, type Line } from './estimate'
 import { AddSheetBody } from './AddItem'
+import { Preview } from './Preview'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
@@ -19,6 +20,7 @@ export function Phone({ store }: { store: Store }) {
   const lines = e.lines.filter((l) => l.tiers.includes(option.id))
   const loose = e.lines.filter((l) => !l.tiers.length)
   const t = totals(e, option.id)
+  const preview = store.mode === 'preview'
   const { prev, added } = changes(e, option.id)
   const editing = sheet?.kind === 'line' ? e.lines.find((l) => l.id === sheet.id) : undefined
   const unsolved = unsolvedLines(e, flagged.key)
@@ -47,11 +49,12 @@ export function Phone({ store }: { store: Store }) {
           <h1 className="truncate text-base font-semibold leading-tight">Amanda Jorgensen</h1>
           <p className="truncate text-[13px] text-muted">Heating &amp; Cooling · #3782</p>
         </div>
-        <button type="button" aria-label="Present" onClick={() => store.outOfScope('Present mode')} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted"><Presentation size={20} aria-hidden /></button>
-        <Button className="mr-2 h-11" onClick={() => { if (!store.send()) setSheet({ kind: 'check' }) }}><Send size={17} aria-hidden />Send</Button>
+        <button type="button" onClick={() => store.setMode(preview ? 'edit' : 'preview')} className="h-11 shrink-0 rounded-lg px-1.5 text-sm font-medium text-brand-text">{preview ? 'Edit' : 'Preview'}</button>
+        <Button className="mr-2 h-11 gap-1.5 px-2.5" onClick={() => { if (!store.send()) setSheet({ kind: 'check' }) }}><Send size={17} aria-hidden />Send</Button>
       </header>
       <Stages className="justify-between px-4 pt-2" />
 
+      {preview ? <main className="mt-3 flex min-h-0 flex-1 border-t border-line"><Preview store={store} /></main> : <>
       <div role="group" aria-label="Option to edit" style={{ gridTemplateColumns: `repeat(${e.options.length}, minmax(0, 1fr))` }} className="mt-3 grid border-b border-line px-2">
         {e.options.map((o) => {
           const on = o.id === option.id
@@ -95,6 +98,7 @@ export function Phone({ store }: { store: Store }) {
         </button>
         <Button primary className="h-13 px-5 text-base" onClick={() => setSheet({ kind: 'add' })}><Plus size={20} aria-hidden />Add item</Button>
       </div>
+      </>}
 
       <AnimatePresence>
         {sheet && (sheet.kind !== 'line' || editing) && (
