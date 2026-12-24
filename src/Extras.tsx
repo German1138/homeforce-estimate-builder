@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Bold, ChevronRight, FileText, Italic, List, Sparkles, Trash2, Upload } from 'lucide-react'
-import { Button } from './ui'
+import { Bold, ChevronLeft, ChevronRight, FileText, Italic, List, Share2, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import type { Photo } from './estimate'
+import { Button, cx } from './ui'
 import type { Store } from './store'
 
 function Fold({ title, hint, children, open }: { title: string; hint: string; children: ReactNode; open?: boolean }) {
@@ -39,29 +40,69 @@ function MessageEditor({ store }: { store: Store }) {
   )
 }
 
+/** One photo at full size. The native dialog keeps focus inside and closes with Escape. */
+function PhotoViewer({ photos, id, onMove, onClose }: { photos: Photo[]; id: string; onMove: (id: string) => void; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null)
+  useEffect(() => { box.current?.showModal() }, [])
+  const i = photos.findIndex((p) => p.id === id), photo = photos[i]
+  const go = (d: number) => { const next = photos[i + d]; if (next) onMove(next.id) }
+  if (!photo?.src) return null
+  const side = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white disabled:opacity-30'
+  return (
+    <dialog ref={box} aria-label={photo.name} onClose={onClose} onClick={(e) => e.target === e.currentTarget && box.current?.close()}
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1) }}
+      className="m-auto w-[min(880px,calc(100vw-24px))] overflow-hidden rounded-xl bg-raised p-0 text-ink backdrop:bg-black/75">
+      <div className="relative bg-black">
+        <img src={photo.src} alt={photo.name} className="max-h-[75dvh] w-full object-contain" />
+        {photos.length > 1 && <>
+          <button type="button" aria-label="Previous photo" disabled={i < 1} onClick={() => go(-1)} className={cx(side, 'left-2')}><ChevronLeft size={22} aria-hidden /></button>
+          <button type="button" aria-label="Next photo" disabled={i === photos.length - 1} onClick={() => go(1)} className={cx(side, 'right-2')}><ChevronRight size={22} aria-hidden /></button>
+        </>}
+      </div>
+      <div className="flex items-center gap-3 py-2 pl-4 pr-2">
+        <div className="min-w-0 flex-1"><p className="truncate font-medium">{photo.name}</p><p className="text-[13px] text-muted">{photo.by} · {photo.at}</p></div>
+        <button type="button" aria-label="Close photo" onClick={() => box.current?.close()} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><X size={20} aria-hidden /></button>
+      </div>
+    </dialog>
+  )
+}
+
+/** The photos of the job. Shared by the builder, which can remove them, and the preview. */
+export function PhotoGrid({ photos, onRemove }: { photos: Photo[]; onRemove?: (p: Photo) => void }) {
+  const [open, setOpen] = useState<string | null>(null)
+  return (
+    <>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-5">
+        {photos.map((p) => (
+          <li key={p.id} className="min-w-0">
+            {p.src ? <button type="button" aria-label={`Enlarge ${p.name}`} onClick={() => setOpen(p.id)} className="block w-full cursor-zoom-in overflow-hidden rounded-lg"><img src={p.src} alt="" className="aspect-[7/6] w-full object-cover" /></button>
+              : <span className="grid aspect-[7/6] w-full place-items-center rounded-lg bg-sunken text-muted"><FileText size={32} aria-hidden /></span>}
+            <div className="mt-1.5 flex items-start gap-1">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium" title={p.name}>{p.name}</p>
+                {onRemove && <p className="text-[13px] leading-snug text-muted">{p.by}<br />{p.at}</p>}
+              </div>
+              {onRemove && <button type="button" aria-label={`Remove ${p.name}`} onClick={() => onRemove(p)} className="-mr-1 grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink max-md:size-11"><Trash2 size={15} aria-hidden /></button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {open && <PhotoViewer photos={photos.filter((p) => p.src)} id={open} onMove={setOpen} onClose={() => setOpen(null)} />}
+    </>
+  )
+}
+
 function Photos({ store }: { store: Store }) {
   const input = useRef<HTMLInputElement>(null)
   const { photos } = store.estimate
   return (
     <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) store.addPhotos(e.dataTransfer.files) }}>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-4 gap-y-5">
-        {photos.map((p) => (
-          <li key={p.id} className="min-w-0">
-            {p.src ? <img src={p.src} alt={p.name} className="aspect-[7/6] w-full rounded-lg object-cover" />
-              : <span className="grid aspect-[7/6] w-full place-items-center rounded-lg bg-sunken text-muted"><FileText size={32} aria-hidden /></span>}
-            <div className="mt-1.5 flex items-start gap-1">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium" title={p.name}>{p.name}</p>
-                <p className="text-[13px] leading-snug text-muted">{p.by}<br />{p.at}</p>
-              </div>
-              <button type="button" aria-label={`Remove ${p.name}`} className="-mr-1 grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink max-md:size-11"
-                onClick={() => { store.patch({ photos: photos.filter((x) => x.id !== p.id) }); store.say(`${p.name} removed`, (e) => ({ ...e, photos })) }}><Trash2 size={15} aria-hidden /></button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <PhotoGrid photos={photos} onRemove={(p) => { store.patch({ photos: photos.filter((x) => x.id !== p.id) }); store.say(`${p.name} removed`, (e) => ({ ...e, photos })) }} />
       <input ref={input} type="file" multiple hidden accept="image/*,.pdf" onChange={(e) => { if (e.target.files?.length) store.addPhotos(e.target.files); e.target.value = '' }} />
-      <Button className="mt-4 max-md:h-11" onClick={() => input.current?.click()}><Upload size={16} aria-hidden />Add photos or files</Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button className="max-md:h-11" onClick={() => input.current?.click()}><Upload size={16} aria-hidden />Add photos or files</Button>
+        {photos.length > 0 && <Button className="max-md:h-11" onClick={() => store.outOfScope('Sharing photos')}><Share2 size={16} aria-hidden />Share</Button>}
+      </div>
     </div>
   )
 }
