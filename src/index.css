@@ -37,6 +37,8 @@
   --color-focus-col: var(--focus-col); --color-flash: var(--flash);
   --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-good: var(--good); --color-good-bg: var(--good-bg); --color-error: var(--error); --color-error-bg: var(--error-bg);
 }
+@keyframes rewritten { from { background: var(--flash); border-color: var(--brand-text); } }
+.rewritten { animation: rewritten 1.4s ease-out; }
 @layer base {
   body { margin: 0; background: var(--canvas); color: var(--ink); font-size: 14px; overflow-wrap: break-word; }
   button { cursor: pointer; }

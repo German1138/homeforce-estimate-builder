@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, Copy, Landmark, Minus, PenLine, Plus, Star, Trash2, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertCircle, ArrowLeft, ArrowLeftRight, ArrowRight, Check, Copy, Landmark, Minus, Plus, Sparkles, Star, Trash2, X } from 'lucide-react'
 import { blurbFromItems, comparison, issues, LIMITS, money, shortName, totals, type Line } from './estimate'
 import { cx, Money, NumberField } from './ui'
 import type { Store } from './store'
@@ -71,6 +71,22 @@ export const NewBadge = ({ children }: { children: string }) => <><span classNam
 export function OptionEditor({ store }: { store: Store }) {
   const { estimate: e, option: o } = store
   const single = e.options.length === 1
+  /** The option whose description was just written, for long enough to notice it. */
+  const [written, setWritten] = useState<{ id: string; k: number } | null>(null)
+  useEffect(() => {
+    if (!written) return
+    const t = setTimeout(() => setWritten(null), 1800)
+    return () => clearTimeout(t)
+  }, [written])
+  const fresh = written?.id === o.id
+  const describe = () => {
+    const old = o.blurb, blurb = blurbFromItems(e, o.id)
+    if (!blurb) return store.say(`Add items to ${o.name} first`)
+    if (blurb === old) return store.say('The description already matches the items')
+    store.updateOption(o.id, { blurb })
+    setWritten({ id: o.id, k: Date.now() })
+    store.say(`New description for ${o.name}, based on its items`, (x) => ({ ...x, options: x.options.map((y) => (y.id === o.id ? { ...y, blurb: old } : y)) }))
+  }
   const rec = e.recommended === o.id
   const at = e.options.findIndex((x) => x.id === o.id)
   const act = 'flex min-h-9 items-center gap-1.5 rounded-md px-2 text-[13px] text-muted hover:bg-sunken hover:text-ink max-md:min-h-11 max-md:text-sm'
@@ -87,15 +103,11 @@ export function OptionEditor({ store }: { store: Store }) {
           </button>
         )}
       </div>
-      <textarea aria-label={`${o.name} description`} rows={4} value={o.blurb} placeholder="Tell the homeowner what makes this option different"
+      <textarea key={fresh ? written.k : 'text'} aria-label={`${o.name} description`} rows={4} value={o.blurb} placeholder="Tell the homeowner what makes this option different"
         onChange={(ev) => store.updateOption(o.id, { blurb: ev.target.value })}
-        className="mt-1.5 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 leading-relaxed placeholder:text-muted hover:border-line-strong max-md:text-base" />
+        className={cx('mt-1.5 w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 leading-relaxed placeholder:text-muted hover:border-line-strong max-md:text-base', fresh && 'rewritten')} />
       <div className="-mx-2 flex flex-wrap">
-        <button type="button" className={act} onClick={() => {
-          const old = o.blurb
-          store.updateOption(o.id, { blurb: blurbFromItems(e, o.id) })
-          store.say('Description written from the items. Check it before sending', (x) => ({ ...x, options: x.options.map((y) => (y.id === o.id ? { ...y, blurb: old } : y)) }))
-        }}><PenLine size={14} aria-hidden />Write from items</button>
+        <button type="button" className={cx(act, fresh && 'text-good hover:text-good')} onClick={describe}>{fresh ? <Check size={14} aria-hidden /> : <Sparkles size={14} aria-hidden />}{fresh ? 'Description updated' : o.blurb ? 'Auto-rewrite description' : 'Auto-write description'}</button>
         {!single && <>
           <button type="button" className={cx(act, 'disabled:opacity-40')} aria-label={`Move ${o.name} left`} title="Move left" disabled={at === 0} onClick={() => store.moveOption(o.id, -1)}><ArrowLeft size={16} aria-hidden /></button>
           <button type="button" className={cx(act, 'disabled:opacity-40')} aria-label={`Move ${o.name} right`} title="Move right" disabled={at === e.options.length - 1} onClick={() => store.moveOption(o.id, 1)}><ArrowRight size={16} aria-hidden /></button>
