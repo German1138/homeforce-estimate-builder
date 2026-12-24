@@ -24,7 +24,7 @@ The contractor builds the options and the homeowner chooses, so this screen is o
 - Sending, status changes, sharing photos, pay over time, AI rewrite, plans and navigation are out of scope. Their buttons say so. Images for each option were left out on purpose.
 - Preview shows what the homeowner sees: a card and a price for each option, then a grid with the differences first. Choosing one there is only for trying it out. It never includes costs, margins, labor hours or notes.
 - Measured items are priced per unit, but their labor hours are for the whole job. Items billed by the hour use that quantity as their labor.
-- Items in the same category are alternatives: the preview compares them in one row, named after the category. The sample price book sets some, and any item can have its own.
+- Items in the same category are alternatives: the preview compares them in one row, named after the category, as long as every option has one. Otherwise each item gets its own row, so a missing or misspelled category never looks like a missing item. The sample price book sets some, and any item can have its own.
 
 ## Deploy
 Static build, no environment variables. `vercel.json` has the settings.

@@ -60,13 +60,14 @@ function OptionCard({ store, option: o }: { store: Store; option: Option }) {
 
 type CompareRow = { key: string; name: string; desc: string; cells: (string | boolean)[] }
 const amount = (l: Line) => (l.qty > 0 && (isMeasured(l) || l.qty > 1) ? ` · ${l.qty.toLocaleString('en-US')}${unitOf(l) === 'each' ? '' : ` ${unitOf(l)}${isMeasured(l) ? '' : 's'}`}` : '')
-/** One row per item. Items of one category share a row under its name, so alternatives read as one choice. */
+/** One row per item. Items of one category share a row under its name, so alternatives read as one choice.
+    Only when every option has one: a missing or misspelled category must never look like a missing item. */
 function compareRows(e: Estimate): CompareRow[] {
   const used = e.lines.filter((l) => l.tiers.length)
   const rows: CompareRow[] = []
   for (const l of used) {
     const kin = used.filter((x) => sameCategory(x, l))
-    if (kin.length > 1) {
+    if (kin.length > 1 && e.options.every((o) => kin.some((x) => x.tiers.includes(o.id)))) {
       if (kin[0] === l) rows.push({ key: l.id, name: l.category!.trim(), desc: '', cells: e.options.map((o) => kin.filter((x) => x.tiers.includes(o.id)).map((x) => shortName(x) + amount(x)).join(' and ')) })
       continue
     }
