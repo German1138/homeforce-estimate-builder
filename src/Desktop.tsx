@@ -5,7 +5,7 @@ import { cash, changes, diffLabel, isArea, isCustom, isMeasured, lacksLabor, LIM
 import { AddBar } from './AddItem'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Quantity, SizeFields, Tick, UnitSelect } from './ui'
+import { Button, cx, Delta, EASE, Money, NameInput, NumberField, Quantity, SizeFields, Stages, Tick, UnitSelect } from './ui'
 import type { Store } from './store'
 
 const GRID = 'grid items-stretch'
@@ -60,8 +60,11 @@ export function Desktop({ store }: { store: Store }) {
         <header className="flex items-center gap-3 border-b border-line px-5 py-3">
           <button type="button" aria-label="Back to estimates" onClick={() => store.outOfScope('The estimates list')} className="-ml-2 grid size-10 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink"><ArrowLeft size={19} aria-hidden /></button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-semibold leading-snug">Heating &amp; Cooling System Replacement</h1>
-            <p className="truncate text-muted">Amanda Jorgensen · 522 W 2600 S, Taylorsville · Estimate #3782 · Draft</p>
+            <div className="flex items-center gap-3">
+              <h1 className="min-w-0 truncate text-lg font-semibold leading-snug">Heating &amp; Cooling System Replacement</h1>
+              <Stages />
+            </div>
+            <p className="truncate text-muted">Amanda Jorgensen · 522 W 2600 S, Taylorsville · Estimate #3782</p>
           </div>
           <Button onClick={() => store.outOfScope('Present mode')}><Presentation size={17} aria-hidden />Present</Button>
           <Button primary onClick={() => store.send()}><Send size={17} aria-hidden />Send</Button>

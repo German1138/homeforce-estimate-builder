@@ -50,6 +50,9 @@ export type Estimate = {
 
 export const ME = 'Dale Hendricks'
 export const LIMITS = { price: 999999, cost: 999999, labor: 200, qty: 999, measure: 99999, side: 9999, discount: 99999 }
+export const STAGES = ['Draft', 'Sent', 'Viewed', 'Approved'] as const
+/** Sending isn't connected here, so the estimate stays a draft. */
+export const STAGE: (typeof STAGES)[number] = 'Draft'
 export const TAX_RATE = 0.0725
 const FINANCE_RATE = 220.4 / 16684.4 // ratio taken from the original screen
 

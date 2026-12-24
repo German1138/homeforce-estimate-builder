@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { Check, Minus, Plus } from 'lucide-react'
-import { areaOf, COUNTED, isArea, isMeasured, LIMITS, MEASURED, money, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
+import { areaOf, COUNTED, isArea, isMeasured, LIMITS, MEASURED, money, STAGE, STAGES, unitOf, withUnit, type Line, type Option, type Unit } from './estimate'
 
 export const EASE = [0.16, 1, 0.3, 1] as const
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
@@ -118,6 +118,23 @@ export function Stepper({ value, onChange, label, big }: { value: number; onChan
       <span className={cx('text-center tabular-nums', big ? 'w-10 text-lg font-semibold' : 'w-6')}>{value}</span>
       <button type="button" className={b} aria-label="Increase quantity" disabled={value >= LIMITS.qty} onClick={() => onChange(value + 1)}><Plus size={big ? 20 : 14} aria-hidden /></button>
     </div>
+  )
+}
+
+/** Where the estimate is on its way to a yes. */
+export function Stages({ className }: { className?: string }) {
+  const now = STAGES.indexOf(STAGE)
+  return (
+    <ol aria-label="Estimate status" className={cx('flex shrink-0 items-center text-[13px]', className)}>
+      {STAGES.map((s, i) => (
+        <li key={s} aria-current={i === now ? 'step' : undefined} className="flex items-center">
+          {i > 0 && <span aria-hidden className={cx('mx-1.5 h-px w-3 max-[359px]:hidden', i <= now ? 'bg-brand-text' : 'bg-line-strong')} />}
+          <span className={cx('flex h-6 items-center gap-1.5 rounded-full', i === now ? 'bg-brand pl-1 pr-2.5 font-semibold text-brand-ink' : 'text-muted')}>
+            <span aria-hidden className={cx('grid size-4 place-items-center rounded-full text-[11px] leading-none tabular-nums', i === now ? 'bg-brand-ink font-semibold text-brand' : 'border border-line-strong')}>{i < now ? <Check size={10} strokeWidth={3} /> : i + 1}</span>{s}
+          </span>
+        </li>
+      ))}
+    </ol>
   )
 }
 

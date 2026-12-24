@@ -6,7 +6,7 @@ import { AddSheetBody } from './AddItem'
 import { NoLabor } from './Desktop'
 import { BeforeSend, Breakdown, Details, NewBadge, OptionDiff, OptionEditor } from './Summary'
 import { Extras } from './Extras'
-import { Button, cx, Delta, EASE, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, UnitSelect } from './ui'
+import { Button, cx, Delta, EASE, Money, NameInput, NumberField, OptionPicker, Quantity, SizeFields, Stages, UnitSelect } from './ui'
 import type { Store } from './store'
 
 type SheetState = { kind: 'add' | 'total' | 'check' } | { kind: 'line'; id: string; added?: boolean; toCost?: boolean } | null
@@ -45,11 +45,12 @@ export function Phone({ store }: { store: Store }) {
         <button type="button" aria-label="Back to estimates" onClick={() => store.outOfScope('The estimates list')} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted"><ArrowLeft size={21} aria-hidden /></button>
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-semibold leading-tight">Amanda Jorgensen</h1>
-          <p className="truncate text-[13px] text-muted">Heating &amp; Cooling · #3782 · Draft</p>
+          <p className="truncate text-[13px] text-muted">Heating &amp; Cooling · #3782</p>
         </div>
         <button type="button" aria-label="Present" onClick={() => store.outOfScope('Present mode')} className="grid size-11 shrink-0 place-items-center rounded-lg text-muted"><Presentation size={20} aria-hidden /></button>
         <Button className="mr-2 h-11" onClick={() => { if (!store.send()) setSheet({ kind: 'check' }) }}><Send size={17} aria-hidden />Send</Button>
       </header>
+      <Stages className="justify-between px-4 pt-2" />
 
       <div role="group" aria-label="Option to edit" style={{ gridTemplateColumns: `repeat(${e.options.length}, minmax(0, 1fr))` }} className="mt-3 grid border-b border-line px-2">
         {e.options.map((o) => {
